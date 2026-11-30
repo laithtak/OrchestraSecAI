@@ -1,12 +1,15 @@
-# GRC foundation: iteration 1
+# GRC foundation
 
 Scope: deterministic readiness calculation, independent of scanners and model providers.
 This is a domain-layer primitive, not a complete GRC API or a regulatory certification.
 
 ## Contract
-Callers must supply one assessment per control in the selected framework version,
-including controls without evidence. Approval and evidence freshness must be derived
-from trusted server-side records, never accepted as authoritative client input.
+Use `FrameworkRegistry.readiness` with the exact framework ID and version. The registry
+validates control IDs and associates each submitted assessment with its recorded
+framework version. Controls missing from the submission count as unassessed.
+Approval and evidence freshness originate from trusted server-side records. A future
+API must derive them from persisted reviews and evidence metadata. The lower-level
+`calculate_readiness` accepts an already complete inventory.
 Unapproved assessments become not assessed. Stale evidence becomes insufficient.
 Only approved non-applicability removes controls from the denominator.
 Empty applicable sets yield no score, not 100%. Duplicate control IDs are rejected.
@@ -16,7 +19,6 @@ Coverage = validated compliant, partial and non-compliant controls / applicable 
 This is an internal metric, not an official NCA measure.
 
 ## Next implementation boundaries
-- Versioned framework/control registry and synthetic test fixtures.
 - Tenant-scoped assessment and immutable approval records.
 - Evidence provenance, freshness, authorization and safe ingestion.
 - API and UI exposing approved results, not client-supplied status flags.
