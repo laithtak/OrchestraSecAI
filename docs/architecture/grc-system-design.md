@@ -67,3 +67,12 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 5. Sign in as `grc-outsider@orchestra.example`. The original run is absent from the assessment list, and a direct request for its API resource returns HTTP 404.
 
 Use the seed script with a loopback database in development or test mode. It accepts the password via its prompt or the `OSC_GRC_DEMO_PASSWORD` environment variable. The same test password is assigned to newly created local demo accounts. Re-running the seed script preserves existing accounts and passwords. The catalog and results are synthetic and describe an internal readiness measure.
+
+For the automated Chromium scenario, use a loopback API on port 58001 with CORS
+origin `http://127.0.0.1:53100`, or set `GRC_E2E_API_URL` to the actual loopback
+API origin. From `apps/web`, install Chromium with `npx playwright install chromium`
+and run `npm run test:e2e` with `GRC_E2E_AUTHOR_EMAIL`, `GRC_E2E_REVIEWER_EMAIL`,
+`GRC_E2E_OTHER_EMAIL`, and their matching `*_PASSWORD` environment variables.
+The test starts its own Next.js server on port 53100. The pull request workflow
+provisions a disposable PostgreSQL database, Redis, and test accounts to exercise
+the same browser path.

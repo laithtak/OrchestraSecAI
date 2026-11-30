@@ -10,7 +10,7 @@
 | P0 | [Tenant-scoped assessments and evidence review](https://github.com/laithtak/OrchestraSecAI/issues/5) | [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11) implements the database-backed workflow on PR #8. |
 | P0 | GRC API, UI and end-to-end verification | [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11) contains the REST API and web workspace. |
 | P0 | [Tenant-owned vulnerability report import](https://github.com/laithtak/OrchestraSecAI/issues/7) | [PR #10](https://github.com/laithtak/OrchestraSecAI/pull/10) passed local and hosted checks independently. Coordinate migration lineage before integrating both branches. |
-| P1 | [Vulnerability advisory provenance and freshness](https://github.com/laithtak/OrchestraSecAI/issues/6) | Follow verified report import. Use approved public sources and replayable fixtures. |
+| P1 | [Vulnerability advisory provenance and freshness](https://github.com/laithtak/OrchestraSecAI/issues/6) | [PR #12](https://github.com/laithtak/OrchestraSecAI/pull/12) stacks on the import PR and includes opt-in refresh from fixed public publishers. |
 | Pilot | GCC framework content | Select a publisher and edition, verify usage rights, and confirm who approves interpretation. |
 | Later | SOC event intake, assessment authorization records and incident response cases | Require separate product scope, tenant checks, retention policy and operational approvals. |
 
@@ -34,6 +34,9 @@ The [PRD](product/prd.md) records requirements and unresolved product decisions.
 - 2026-11-30, Amman. Proposed least-privilege CI for stacked pull requests. [PR #9](https://github.com/laithtak/OrchestraSecAI/pull/9)
 - 2026-11-30, Amman. Consolidated the Alpha requirements and recorded unresolved decisions from the provisional GCC pilot roadmap. Documented the design for tenant-scoped persistence, business approval and evidence freshness. [GCC pilot roadmap](https://github.com/laithtak/OrchestraSecAI/blob/chore/aegentra-claude-autonomy/docs/product/roadmap.md)
 
+- 2026-11-30, Amman. Delivered the PostgreSQL catalog and assessment workflow, REST API, web workspace, and local synthetic actors. [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11)
+- 2026-11-30, Amman. Added independently reviewable vulnerability intelligence changes for tenant-owned CSV/JSON imports and fixed-source advisory provenance and freshness. [PR #10](https://github.com/laithtak/OrchestraSecAI/pull/10) · [PR #12](https://github.com/laithtak/OrchestraSecAI/pull/12)
+
 ## Testing evidence
 
 Verification for PR #8 was local on Python 3.12 with PostgreSQL 16, Redis 7 and mock AI. `ruff check src tests`, `alembic upgrade head`, `npm run lint` and `npm run build` passed. `pytest -q -rs` passed 250 API tests with zero skips, including 13 registry cases. [PR #8](https://github.com/laithtak/OrchestraSecAI/pull/8)
@@ -43,3 +46,15 @@ On the Alpha branch, local Alembic upgrades applied through `004_grc_alpha` on P
 Hosted API and web results are tracked against the tested commits. [PR #3](https://github.com/laithtak/OrchestraSecAI/actions/runs/46497996963) · [PR #8](https://github.com/laithtak/OrchestraSecAI/actions/runs/46498281308) · [PR #11 initial build](https://github.com/laithtak/OrchestraSecAI/actions/runs/46498808231) · [PR #10](https://github.com/laithtak/OrchestraSecAI/actions/runs/46498397944)
 
 Alpha API verification ran locally on PostgreSQL 16 and Redis 7. A fresh `alembic upgrade head` applied revisions 001 through `004_grc_alpha`. `pytest -q -rs tests/integration/test_api_grc.py` passed 10 tests with zero skips. The tests cover authentication, the full inventory, approval and rejection, retained conclusion and evidence history, supersession, expiry, concurrent reviews, role and tenant isolation, invalid inputs, OpenAPI and remediation. Running `python scripts/seed_grc_demo.py` twice produced three actors across the two demo organizations.
+
+Local Chromium 156 passed the persisted workflow with independent author and reviewer
+accounts and a second tenant. Approval raised readiness and coverage to 33.3% on
+the three-control demo. Superseding the evidence returned both to 0%, exposed an
+insufficient-evidence gap and preserved revision history. The other tenant received
+404 for assessment and evidence reads. The test also exercised the Arabic right-to-left
+layout. The loopback test server used a test-only rate limit.
+
+An isolated integration rehearsal reconciled the two router/model export conflicts
+and applied a DDL-free migration merge point. Fresh, GRC-first and vulnerability
+import-first databases reached the same schema. All 285 API tests passed on the
+rehearsal branch. The published workstreams remain separate for review.

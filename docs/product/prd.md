@@ -10,7 +10,7 @@ A Saudi or GCC organization can assess its controls against a pinned framework v
 | --- | --- |
 | Organization analyst | Select a framework version, create an assessment, register evidence, link a revision to a control, and submit a conclusion. |
 | Authorized reviewer or approver | Review a submitted conclusion and its evidence, record a decision, and approve conclusions within the actor's grants. |
-| Organization compliance reader | View readiness, coverage, gap details, assessment history and remediation from stored records. |
+| Organization compliance reader | View readiness, coverage, gap details and remediation from stored records. Review history requires the audit permission. |
 | Infrastructure operator | Operate the stack. Organization-level approval authority follows an explicit business grant. |
 
 ## Required
