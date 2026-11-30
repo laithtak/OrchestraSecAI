@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from orchestrasecai.api.v1 import (
     auth,
     findings,
+    grc,
     health,
     orgs,
     policies,
@@ -27,4 +28,5 @@ api_router.include_router(policies.router)
 api_router.include_router(scans.router)
 api_router.include_router(findings.router)
 api_router.include_router(reports.router)
+api_router.include_router(grc.router)
 api_router.include_router(vulnerability_imports.router)

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 const nav = [
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/grc", label: "GRC" },
   { href: "/targets", label: "Targets" },
   { href: "/scans", label: "Scans" },
 ];
@@ -21,13 +22,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-4">
           <span className="text-lg font-semibold text-brand">OrchestraSecAI</span>
-          <nav className="flex gap-4">
+          <nav aria-label="Main navigation" className="order-last flex w-full flex-wrap gap-x-4 gap-y-2 sm:order-none sm:w-auto">
             {nav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={pathname.startsWith(item.href) ? "page" : undefined}
                 className={
                   pathname.startsWith(item.href)
                     ? "font-medium text-brand"
