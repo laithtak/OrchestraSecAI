@@ -2,10 +2,14 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("uploads synthetic evidence and displays processed text without interpreting markup", async ({ page }) => {
+test("uploads synthetic evidence and displays processed text without interpreting markup", async ({ page, request }) => {
   const email = process.env.GRC_E2E_AUTHOR_EMAIL;
   const password = process.env.GRC_E2E_AUTHOR_PASSWORD;
-  if (!email || !password) throw new Error("Provide the local GRC E2E author credentials.");
+  const otherEmail = process.env.GRC_E2E_OTHER_EMAIL;
+  const otherPassword = process.env.GRC_E2E_OTHER_PASSWORD;
+  if (!email || !password || !otherEmail || !otherPassword) {
+    throw new Error("Provide the local GRC E2E author and other tenant credentials.");
+  }
 
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
@@ -40,7 +44,9 @@ test("uploads synthetic evidence and displays processed text without interpretin
     response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/artifacts")
   ));
   await page.getByRole("button", { name: "Upload evidence file", exact: true }).click();
-  expect((await upload).status()).toBe(201);
+  const uploaded = await upload;
+  expect(uploaded.status()).toBe(201);
+  const uploadedArtifact = await uploaded.json() as { id: string };
 
   const artifact = page.getByRole("list", { name: "Evidence files", exact: true })
     .getByRole("listitem").filter({ hasText: filename });
@@ -62,4 +68,19 @@ test("uploads synthetic evidence and displays processed text without interpretin
   const file = await download;
   expect(file.suggestedFilename()).toBe(filename);
   expect(await readFile(await file.path(), "utf-8")).toBe(content);
+
+  const artifactListUrl = new URL(uploaded.url());
+  const assessmentPath = artifactListUrl.pathname.split("/evidence/")[0];
+  const artifactUrl = `${artifactListUrl.origin}${assessmentPath}/artifacts/${uploadedArtifact.id}`;
+  const login = await request.post(`${artifactListUrl.origin}/api/v1/auth/login`, {
+    data: { email: otherEmail, password: otherPassword },
+  });
+  expect(login.ok()).toBe(true);
+  const { access_token: outsiderToken } = await login.json() as { access_token: string };
+  for (const endpoint of ["preview", "download"]) {
+    const denied = await request.get(`${artifactUrl}/${endpoint}`, {
+      headers: { Authorization: `Bearer ${outsiderToken}` },
+    });
+    expect(denied.status()).toBe(404);
+  }
 });
