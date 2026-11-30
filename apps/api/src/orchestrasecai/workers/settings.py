@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from arq import cron
 from arq.connections import RedisSettings
 
@@ -5,6 +7,7 @@ from orchestrasecai.config import get_settings
 from orchestrasecai.observability.logging import configure_logging, get_logger
 from orchestrasecai.observability.sentry import init_sentry
 from orchestrasecai.observability.tracing import init_tracing
+from orchestrasecai.workers.tasks.advisories import refresh_public_advisories_task
 from orchestrasecai.workers.tasks.ai import run_ai_analysis_task
 from orchestrasecai.workers.tasks.scan import reap_stale_scans_task, run_agent_scan_task
 
@@ -34,9 +37,17 @@ async def on_job_end(ctx):
 
 
 class WorkerSettings:
+    timezone = UTC
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     functions = (run_agent_scan_task, run_ai_analysis_task)
     cron_jobs = (cron(reap_stale_scans_task, second=0, run_at_startup=True, unique=True),)
+    if settings.advisory_refresh_enabled:
+        cron_jobs += (
+            cron(
+                refresh_public_advisories_task, hour=15, minute=0, second=0,
+                unique=True, max_tries=1, timeout=120,
+            ),
+        )
     max_jobs = settings.worker_concurrency
     # The scan enforces its own deadline (and records timed_out); the ARQ timeout is a
     # backstop slightly above it.

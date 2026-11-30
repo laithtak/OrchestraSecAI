@@ -1,3 +1,4 @@
+from orchestrasecai.persistence.tables.advisories import AdvisorySnapshot, AdvisorySnapshotShard
 from orchestrasecai.persistence.tables.audit import AuditLog
 from orchestrasecai.persistence.tables.core import (
     AgentSession,
@@ -34,6 +35,8 @@ from orchestrasecai.persistence.tables.vulnerability_imports import (
 )
 
 __all__ = [
+    "AdvisorySnapshot",
+    "AdvisorySnapshotShard",
     "AgentSession",
     "AiAnalysis",
     "AuditLog",
