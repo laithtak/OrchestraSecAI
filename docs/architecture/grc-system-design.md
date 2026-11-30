@@ -28,8 +28,8 @@ The existing JWT authentication dependency reads the active user, organization a
 
 1. Seed the synthetic `demo-grc` version 1 catalog. An assessment pins an immutable published version.
 2. Register organization-owned evidence metadata on an assessment. Each revision records server-derived time and expiry. Registering a later revision supersedes the earlier one while preserving history.
-3. Submit a conclusion with exact evidence revision references. Require a rationale for an applicability exclusion. A subsequent conclusion requires its own review.
-4. Record human review against the exact current conclusion. Serialize review, conclusion and evidence mutations under a common assessment lock so concurrent changes have predictable ordering.
+3. Submit a conclusion with exact evidence revision references. Require a rationale for an applicability exclusion. A subsequent conclusion replaces the prior one in live readiness immediately and requires its own review. Pending and rejected conclusions contribute no readiness or coverage, while the previous approval remains in history.
+4. Record human review against the exact current conclusion. Serialize review, conclusion and evidence mutations under a common assessment lock. Multi-query reads take a shared lock so each response sees consistent assessment state. Successful writes are acknowledged after the database transaction commits.
 5. Read the pinned inventory and derive current effective statuses for readiness and gaps. Evidence is current when every mapped revision is the latest revision for its evidence record and the server clock precedes expiry. An evidence-backed conclusion requires mapped evidence to count as validated. The provisional Alpha lifetime is 90 days from server registration.
 6. Calculate readiness from compliant controls plus half credit for partially compliant controls, divided by applicable controls. Calculate coverage from applicable controls with a validated compliant, partial or non-compliant conclusion. Missing and unapproved conclusions stay unassessed. An approved conclusion with stale evidence becomes insufficient evidence. An approved non-applicability decision removes a control from the denominator. An empty applicable inventory yields an undefined readiness and coverage percentage.
 
@@ -37,6 +37,33 @@ The Alpha presents readiness at query time. Retained catalog, evidence and revie
 
 ## Operational design
 
-Use the existing PostgreSQL backup and deployment topology for SaaS and customer-managed installations. The Alpha introduces no additional services or recurring infrastructure spend. The assessment workspace registers bounded metadata such as a title, source and description. Treat source text as untrusted data without dereferencing it. File storage, regulatory content licensing, production evidence retention and tenancy policies remain decisions for the pilot.
+Use the existing PostgreSQL backup and deployment topology for SaaS and customer-managed installations. The Alpha introduces no additional services or recurring infrastructure spend. The assessment workspace registers bounded metadata such as a title, source and description. Treat source text as untrusted data without dereferencing it. File storage, regulatory content licensing, production evidence retention and governance actor provisioning remain pilot decisions.
 
 Each implementation branch uses a disposable PostgreSQL and Redis environment for automated checks. Integrate the foundation PR and its versioned-registry follow-up in order after approval, then retarget the stacked Alpha PR to the integrated base. Coordinate revision lineage with the separate vulnerability import branch before integrating both.
+
+## Run the synthetic demo locally
+
+Use a disposable PostgreSQL database and Redis instance bound to loopback. The [README](../../README.md#tests) shows how to start them and set `DATABASE_URL`, `DATABASE_URL_SYNC`, `REDIS_URL` and `APP_ENV=test`.
+
+From `apps/api` in the local API environment, apply the migrations, seed the demo actors with a test password at the prompt, and start the API.
+
+```bash
+alembic upgrade head
+python scripts/seed_grc_demo.py
+uvicorn orchestrasecai.main:app --host 127.0.0.1 --port 8000
+```
+
+From `apps/web`, start the frontend against that API.
+
+```bash
+npm ci
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
+```
+
+1. Sign in at `http://localhost:3000` as `grc-author@orchestra.example`. Open GRC at `/grc`, choose the synthetic demonstration framework version 1 and create a run.
+2. Register test evidence with a title, a source such as `fixture://access-review`, and a description. Link the current revision to `DEMO-01` and submit a compliant conclusion.
+3. Sign in as `grc-reviewer@orchestra.example` and approve that conclusion. The run shows three applicable controls, one validated control, and readiness and coverage of one third.
+4. Sign in again as the author and create a new revision of the same evidence. The earlier approval remains in history, while the control status becomes insufficient evidence and both aggregate percentages fall to zero.
+5. Sign in as `grc-outsider@orchestra.example`. The original run is absent from the assessment list, and a direct link to it fails.
+
+Use the seed script with a loopback database in development or test mode. It accepts the password via its prompt or the `OSC_GRC_DEMO_PASSWORD` environment variable. The same test password is assigned to newly created local demo accounts. Re-running the seed script preserves existing accounts and passwords. The catalog and results are synthetic and describe an internal readiness measure.

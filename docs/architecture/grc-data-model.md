@@ -21,11 +21,11 @@ erDiagram
 
 | Record | Identity and relationships |
 | --- | --- |
-| Framework | Stable identifier, display name and source provenance. |
-| Framework version | Unique edition per framework with a stable version identity and synthetic designation. Publish with the complete control inventory. Preserve published versions and their controls. |
+| Framework | Stable identifier, display name and synthetic designation. |
+| Framework version | Unique edition per framework with a stable version identity and source provenance. Publish with the complete control inventory. Preserve published versions and their controls. |
 | Framework control | Identifier unique in the version. Different versions can carry the same control identifier. |
 | Assessment run | Organization-owned identity pinned to one framework version for its lifetime. |
-| Control conclusion | Append-only submission for a control in the run's exact version. Preserve actor, status and rationale. The applicable conclusion is the current submitted revision for that run and control. |
+| Control conclusion | Append-only submission for a control in the run's exact version. Preserve actor, status and rationale. The latest submission determines live readiness for that run and control, including when its review is pending or rejected. |
 | Applicability | Represent a proposed exclusion through a reasoned `not_applicable` conclusion. It becomes effective only after authorized approval. |
 | Evidence | Stable organization- and assessment-owned identity. Each registration or supersession creates a revision. |
 | Evidence revision | Append-only record with server registration and expiry times and bounded provenance metadata. Older revisions remain available to historical mappings and reviews. |
