@@ -448,3 +448,39 @@ async def test_grc_remediation_is_scoped_and_updates_through_api(api, tenant_a, 
     assert done["status"] == "done"
     page = _response(await client.get(f"{path}/remediations", headers=viewer), 200)
     assert [(item["id"], item["status"]) for item in page["items"]] == [(created["id"], "done")]
+
+
+async def test_grc_pending_or_rejected_resubmission_does_not_inherit_approval(api, tenant_a, run):
+    client, _ = api
+    path, controls = run
+    author = tenant_a.headers("analyst")
+    reviewer = tenant_a.headers("owner")
+    evidence = await _register(client, path, author)
+    revision_id = evidence["current_revision"]["id"]
+
+    initial = await _submit(client, path, controls["DEMO-01"], author, revision_id)
+    await _approve(client, path, initial["id"], reviewer)
+    baseline = _response(await client.get(f"{path}/readiness", headers=reviewer), 200)
+    assert baseline["validated"] == 1
+
+    replacement = await _submit(
+        client, path, controls["DEMO-01"], author, revision_id, status="partially_compliant"
+    )
+    pending = _response(await client.get(f"{path}/readiness", headers=reviewer), 200)
+    assert pending["validated"] == 0
+    rejected = _response(
+        await client.post(
+            f"{path}/conclusions/{replacement['id']}/review",
+            json={"decision": "reject", "rationale": "Submit a stronger rationale"},
+            headers=reviewer,
+        ),
+        201,
+    )
+    assert rejected["decision"] == "reject"
+    result = _response(await client.get(f"{path}/readiness", headers=reviewer), 200)
+    assert result == pending
+    history = _response(await client.get(f"{path}/history", headers=reviewer), 200)
+    assert {item["revision"]: item["review"]["decision"] for item in history["items"]} == {
+        1: "approve",
+        2: "reject",
+    }
