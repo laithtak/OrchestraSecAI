@@ -2,43 +2,40 @@
 
 ## Backlog
 
-| Priority | Work | Dependency or entry condition |
+| Priority | Work | State and dependency |
 | --- | --- | --- |
-| P0 | [GRC foundation](https://github.com/laithtak/OrchestraSecAI/pull/3) | Review the scoring contract and CI on the parent PR. |
-| P0 | [Versioned framework inventories](https://github.com/laithtak/OrchestraSecAI/issues/4) | Stacked on PR #3. |
-| P0 | [Tenant-scoped assessment and evidence reviews](https://github.com/laithtak/OrchestraSecAI/issues/5) | Versioned inventory and PostgreSQL integration verification. |
-| P0 | GCC framework content | Verify publisher, version, usage rights and interpretation before shipping a regulatory catalog. |
-| P0 | [Tenant-owned vulnerability report import](https://github.com/laithtak/OrchestraSecAI/issues/7) | Bounded CSV/JSON intake, normalization, deduplication and tenant checks. |
-| P1 | [Vulnerability advisory provenance and freshness](https://github.com/laithtak/OrchestraSecAI/issues/6) | Fixed public feeds, replayable fixtures and remediation-focused output. |
-| P2 | SOC event intake and anomaly triage | Tenant-scoped event access, retention and replay fixtures. |
-| P2 | Assessment authorization records and incident response cases | Verified target ownership, audit history, and explicit operational approvals. |
+| P0 | [Stacked pull request CI](https://github.com/laithtak/OrchestraSecAI/pull/9) | Review open. The workflow needs to be present on stacked PR branches to run their checks. |
+| P0 | [GRC foundation](https://github.com/laithtak/OrchestraSecAI/pull/3) | Draft. Verify against current main and obtain integration approval. |
+| P0 | [Versioned framework inventories](https://github.com/laithtak/OrchestraSecAI/pull/8) | Draft. Stack on PR #3 and retarget after it integrates. [Issue #4](https://github.com/laithtak/OrchestraSecAI/issues/4) |
+| P0 | [Tenant-scoped assessments and evidence review](https://github.com/laithtak/OrchestraSecAI/issues/5) | Alpha workstream. Depends on the versioned registry. |
+| P0 | GRC API, UI and end-to-end verification | Alpha workstream. Align the API and web contracts, then exercise the persisted workflow with isolated tenants. |
+| P0 | [Tenant-owned vulnerability report import](https://github.com/laithtak/OrchestraSecAI/issues/7) | Independent of GRC. Coordinate migration lineage before integrating both branches. |
+| P1 | [Vulnerability advisory provenance and freshness](https://github.com/laithtak/OrchestraSecAI/issues/6) | Follow verified report import. Use approved public sources and replayable fixtures. |
+| Pilot | GCC framework content | Select a publisher and edition, verify usage rights, and confirm who approves interpretation. |
+| Later | SOC event intake, assessment authorization records and incident response cases | Require separate product scope, tenant checks, retention policy and operational approvals. |
 
 ## Architecture decisions
 
-| Decision | Rationale |
-| --- | --- |
-| GRC-001. Resolve the inventory by exact framework ID and version, then score with the existing deterministic function. | Complete inventories prevent omitted controls from inflating readiness. Exact versions keep overlapping control IDs from being mixed across editions. |
-| GRC-002. Keep framework scoring in the FastAPI domain layer. | The same logic can run in hosted and customer-managed environments within the existing modular monolith. It adds no recurring service cost against the USD 500/month budget and no model dependency. |
-| GRC-003. Use synthetic framework examples until source content is verified. | An internal score and test fixtures cannot establish regulatory compliance. |
-
-## Requirements traceability
-
-| Requirement | Implementation | Verification |
+| ID | Decision | Reason |
 | --- | --- | --- |
-| Use the complete inventory for readiness and coverage. | The registry inserts unassessed entries for missing controls. | Mixed submissions, empty submissions, and all controls excluded in `test_grc_frameworks.py`. |
-| Enforce framework version and inventory integrity. | The registry validates definitions and rejects foreign or unknown controls and duplicate assessments. | Invalid definitions, duplicate versions and records, unknown versions and controls, and mismatched versions in `test_grc_frameworks.py`. |
-| Derive approval and evidence freshness from trusted records. | Scoring consumes validated inputs. Tenant persistence and review authorization are tracked in issue #5. | PR #3 unit tests cover scoring semantics. Persistence and authorization verification are pending. |
-| Preserve passive scanning, verified ownership, egress protections and tenant boundaries. | This increment adds an in-process GRC domain module. | Existing API suite, including lifecycle integration tests with simulated targets. |
+| GRC-001 | Resolve the complete inventory by exact framework ID and version and use the deterministic readiness function. | The full inventory accounts for omitted controls. Stable edition identity preserves the interpretation of older assessments. |
+| GRC-002 | Keep the GRC API and domain in the existing FastAPI modular monolith and use PostgreSQL for persistence. | Hosted and private deployments share the workflow within the existing infrastructure budget. |
+| GRC-003 | Seed a synthetic framework for demonstration. | The pilot requires regulatory provenance, approved content rights and expert interpretation. |
+| GRC-004 | Store evidence revisions, conclusion submissions, mappings and reviews as immutable history. | Review refers to the exact conclusion and evidence originally considered. Supersession and expiry affect current readiness while retaining the inputs to prior decisions. |
+| GRC-005 | Apply organization and version keys to dependent data and serialize evidence and review mutations at the assessment. | This constrains cross-tenant references and prevents incompatible concurrent state transitions. |
+| GRC-006 | Grant review and approval explicitly to the organization owner role for the Alpha. Deny self-review. | Business authority is separate from infrastructure administration. Production role assignment remains provisional. |
+| GRC-007 | Register bounded evidence metadata in PostgreSQL. Apply provisional expiry at 90 days from server registration. | This supports review and revision history using the current stack. File storage, retention and per-framework expiry require pilot decisions. |
+
+The [PRD](product/prd.md) records requirements and unresolved product decisions. The [traceability matrix](product/requirements-traceability.md) records acceptance evidence. See also the [GRC system design](architecture/grc-system-design.md), [data model](architecture/grc-data-model.md) and [threat model](architecture/grc-threat-model.md).
 
 ## Implementation log
 
-- 2026-11-30, Amman. Built the in-memory framework registry and synthetic regression suite on PR #3. The increment has no API or UI entry point. Used the repository architecture and the GCC pilot roadmap from PR #2. A standalone PRD was unavailable in the inspected repository docs.
+- 2026-11-30, Amman. Added the deterministic readiness foundation and versioned in-memory registry with synthetic fixtures. [PR #3](https://github.com/laithtak/OrchestraSecAI/pull/3) · [PR #8](https://github.com/laithtak/OrchestraSecAI/pull/8)
+- 2026-11-30, Amman. Proposed least-privilege CI for stacked pull requests. [PR #9](https://github.com/laithtak/OrchestraSecAI/pull/9)
+- 2026-11-30, Amman. Consolidated the Alpha requirements and recorded unresolved decisions from the provisional GCC pilot roadmap. Documented the design for tenant-scoped persistence, business approval and evidence freshness. [GCC pilot roadmap](https://github.com/laithtak/OrchestraSecAI/blob/chore/aegentra-claude-autonomy/docs/product/roadmap.md)
 
 ## Testing evidence
 
-Local verification on Python 3.12 with PostgreSQL 16, Redis 7 and mock AI:
+Verification for PR #8 was local on Python 3.12 with PostgreSQL 16, Redis 7 and mock AI. `ruff check src tests`, `alembic upgrade head`, `npm run lint` and `npm run build` passed. `pytest -q -rs` passed 250 API tests with zero skips, including 13 registry cases. [PR #8](https://github.com/laithtak/OrchestraSecAI/pull/8)
 
-- `ruff check src tests` passed.
-- `alembic upgrade head` applied revisions 001 through 003 to a fresh test database.
-- `pytest -q -rs` passed all 250 API tests, including 13 registry cases, with zero skips.
-- `npm run lint` and `npm run build` passed.
+The Alpha verification record must cover migrations, the full API suite, tenant and RBAC checks, concurrent reviews, evidence expiry and supersession, web lint, type checking, production build and browser workflow evidence. Record GitHub Actions results separately against the relevant PR and commit.
