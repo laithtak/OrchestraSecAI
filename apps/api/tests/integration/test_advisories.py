@@ -166,6 +166,10 @@ async def test_advisory_lookup_only_transfers_requested_json_entries(advisory_db
         await publish_snapshot(db, AdvisorySource.cisa_kev, downloads[AdvisorySource.cisa_kev])
 
     async with advisory_db() as db:
+        empty = await read_advisories(db, set())
+        assert set(empty) == set(AdvisorySource)
+        assert all(not match.entries for match in empty.values())
+
         execute = db.execute
 
         async def inspect_results(*args, **kwargs):
@@ -179,6 +183,3 @@ async def test_advisory_lookup_only_transfers_requested_json_entries(advisory_db
         matches = await read_advisories(db, {CVE, missing})
         assert matches[AdvisorySource.first_epss].entries == {CVE: entry}
         assert matches[AdvisorySource.cisa_kev].entries == {CVE: {}}
-        empty = await read_advisories(db, set())
-        assert set(empty) == set(AdvisorySource)
-        assert all(not match.entries for match in empty.values())
