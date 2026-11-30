@@ -128,6 +128,7 @@ class Project(Base):
 
 class ScanTarget(Base):
     __tablename__ = "scan_targets"
+    __table_args__ = (UniqueConstraint("org_id", "id", name="uq_scan_targets_org_id_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)

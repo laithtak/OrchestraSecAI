@@ -1,3 +1,4 @@
+from orchestrasecai.persistence.tables.advisories import AdvisorySnapshot, AdvisorySnapshotShard
 from orchestrasecai.persistence.tables.audit import AuditLog
 from orchestrasecai.persistence.tables.core import (
     AgentSession,
@@ -27,8 +28,15 @@ from orchestrasecai.persistence.tables.grc import (
     GrcRemediation,
     GrcReview,
 )
+from orchestrasecai.persistence.tables.vulnerability_imports import (
+    ImportedFinding,
+    ImportedFindingObservation,
+    VulnerabilityImport,
+)
 
 __all__ = [
+    "AdvisorySnapshot",
+    "AdvisorySnapshotShard",
     "AgentSession",
     "AiAnalysis",
     "AuditLog",
@@ -46,6 +54,8 @@ __all__ = [
     "GrcFrameworkVersion",
     "GrcRemediation",
     "GrcReview",
+    "ImportedFinding",
+    "ImportedFindingObservation",
     "Organization",
     "Project",
     "Report",
@@ -54,4 +64,5 @@ __all__ = [
     "ScanPolicy",
     "ScanTarget",
     "User",
+    "VulnerabilityImport",
 ]

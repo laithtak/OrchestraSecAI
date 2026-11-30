@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
 
     worker_concurrency: int = 2
+    advisory_refresh_enabled: bool = False
     scan_global_timeout_seconds: int = 1800
     # Durable scan lifecycle (see docs/scan-lifecycle.md).
     scan_max_attempts: int = 2
