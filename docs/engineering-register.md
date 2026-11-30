@@ -12,6 +12,19 @@
 | Beta P1 | Vulnerability intelligence workspace and triage | Local work recovered and awaiting separate review. |
 | Later | SOC, anomaly detection, authorized assessment and response | Require explicit operational approval. |
 
+## Beta dependencies
+
+| Priority | Work | Entry condition |
+| --- | --- | --- |
+| P0 | Alpha integration and v0.2.0-alpha release | Latest-head review and CI for #9, #3, #8, #11, #10 and #12. Preserve both dependency chains. Publish reconciliation before combining migration branches, then verify migration and combined browser/API acceptance. |
+| P0 | Evidence upload, quarantine, extraction and private object storage | Existing assessment/evidence authorization and revision identity. Validate storage, scanner and parser failure states independently of model work. |
+| P0 | Source-bound retrieval and cited proposal | Ready artifact metadata and chunk contract. Add tenant filters and citation validation before invoking a model. |
+| P0 | Organization model policy and provider adapters | Coordinate provider and proposal request contracts. Validate private-only and budget policy before adding live provider use. |
+| P0 | Live bilingual document and AI workspace | Stable upload, preview, retrieval and proposal contracts. Keep human review and readiness in the existing workspace. |
+| P0 | Vulnerability workspace and candidate gap associations | Integrate import and advisories after migration reconciliation. Scope links to the same organization and exact control version. |
+| P1 | Regulatory ingestion and publication | Publisher metadata, a controlled publication workflow and immutable versions. Real NCA ECC-2:2024 material requires verified rights and qualified review. |
+| P1 | Hybrid ranking, OCR, evaluation and production qualification | Replayable synthetic cases, source-aware indexing, and permitted local/commercial provider environments. Record which modality and model checks ran. |
+
 ## Architecture decisions
 
 | ID | Decision | Reason |
@@ -24,6 +37,14 @@
 | GRC-006 | Grant review and approval explicitly to the organization owner role for the Alpha. Deny self-review. | Business authority is separate from infrastructure administration. Production role assignment remains provisional. |
 | GRC-007 | Register bounded evidence metadata in PostgreSQL. Apply provisional expiry at 90 days from server registration. | This supports review and revision history using the current stack. File storage, retention and per-framework expiry require pilot decisions. |
 
+| Beta decision | Status | Rationale |
+| --- | --- | --- |
+| GRC-008. Model evidence artifacts as immutable revision-bound objects with separately tracked processing state. | Approved design direction. | Tenant authorization, content scanning and digest verification apply before preview, distribution or retrieval. |
+| GRC-009. Start with PostgreSQL text retrieval and source-bound citations. | Initial engineering default. | It supports early end-to-end verification without an additional vector service. Beta acceptance also requires pgvector integration and hybrid ranking. |
+| GRC-010. Centralize inference policy at the model gateway. | Approved design direction. | Apply tenant provider policy, credentials, data classification, timeout and budget before dispatch. Enforce the same policy on fallback. |
+| GRC-011. Keep model proposals and authoritative control reviews separate. | Approved design direction. | Structured model outputs carry citations and provenance. Independently authorized review and deterministic freshness drive approved results. |
+| GRC-012. Require reviewed publication and retain exact edition sources. | Approved design direction. | Synthetic framework content stays clearly identified while real publisher rights, applicability and expert review remain unresolved. |
+
 The [PRD](product/prd.md) records requirements and unresolved product decisions. The [traceability matrix](product/requirements-traceability.md) records acceptance evidence. See also the [GRC system design](architecture/grc-system-design.md), [data model](architecture/grc-data-model.md) and [threat model](architecture/grc-threat-model.md).
 
 ## Implementation log
@@ -34,6 +55,8 @@ The [PRD](product/prd.md) records requirements and unresolved product decisions.
 
 - 2026-11-30, Amman. Delivered the PostgreSQL catalog and assessment workflow, REST API, web workspace, and local synthetic actors. [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11)
 - 2026-11-30, Amman. Added independently reviewable vulnerability intelligence changes for tenant-owned CSV/JSON imports and fixed-source advisory provenance and freshness. [PR #10](https://github.com/laithtak/OrchestraSecAI/pull/10) · [PR #12](https://github.com/laithtak/OrchestraSecAI/pull/12)
+
+- 2026-11-30, Amman. Reconciled the Beta assignment with the PRD, traceability matrix and architecture records. Recorded the conditional Alpha integration sequence and Beta evidence, retrieval, gateway and verification dependencies. Confirmed initial engineering defaults separately from approved product requirements.
 
 ## Testing evidence
 

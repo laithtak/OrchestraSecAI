@@ -45,3 +45,16 @@ erDiagram
 ## Migration verification
 
 Exercise `alembic upgrade head` from a fresh database and from the scanner lifecycle baseline where feasible. Run tenant and version relationship tests against migrated PostgreSQL. The independent import branch and the GRC migration share the existing `003` parent during development. Resolve both Alembic heads deliberately when the branches are integrated and verify the unified lineage before deployment.
+
+## Beta record relationships
+
+The following logical additions extend the existing assessment and evidence identities. Concrete table and field definitions belong to the owning migrations.
+
+| Record | Required lineage and scope |
+| --- | --- |
+| Artifact | Tenant, assessment and exact evidence revision, immutable digest and byte count, server-validated media type, classification, storage identity and provenance. Processing state controls availability. |
+| Extraction and chunk | Exact source artifact, evidence revision, source location, model or extractor version where applicable, text and indexing state. Tenant and revision keys remain in retrieval filters and citation references. |
+| Regulatory source and draft publication | Source integrity hash and publisher metadata, applicable jurisdiction and framework edition, version-specific control references, review and publication state. Published inventories continue to be immutable. |
+| Model configuration and usage | Organization and use case govern model choice, policy, provider reference and limits. Store credential references separately from request and response data. Usage ties to organization, provider, model, time, job and measured or estimated quantities. |
+| Proposal job and proposal | Organization, run, exact version and control, job lifecycle, model and prompt versions, uncertainty, proposed status and cited evidence or regulatory sources. Review actions remain attached to decisions in the existing control review flow. |
+| Finding association | Organization, finding identity, assessment and candidate control identity. A candidate association is advisory and distinct from a persisted review decision. |
