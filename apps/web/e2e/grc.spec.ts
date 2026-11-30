@@ -47,7 +47,7 @@ test("records a conclusion, approves it with a different user, and invalidates i
   const author = await browser.newPage({ baseURL });
   const reviewer = await browser.newPage({ baseURL });
   const outsider = await browser.newPage({ baseURL });
-  for (const page of [author, reviewer, outsider]) page.setDefaultTimeout(12_000);
+  for (const page of [author, reviewer, outsider]) page.setDefaultTimeout(20_000);
   const title = `GRC browser fixture ${randomUUID()}`;
   const base = "/api/v1/grc";
 

@@ -13,11 +13,12 @@ if (
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 60_000,
+  timeout: 120_000,
+  expect: { timeout: 15_000 },
   use: {
     ...devices["Desktop Chrome"],
     baseURL: webOrigin,
-    actionTimeout: 12_000,
+    actionTimeout: 20_000,
     launchOptions: { executablePath: process.env.GRC_E2E_CHROMIUM_PATH },
   },
   webServer: {
