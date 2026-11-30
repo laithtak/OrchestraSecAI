@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { EvidenceArtifacts } from "@/components/grc/evidence-artifacts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,12 +55,13 @@ function EvidenceItem({
   item: Evidence;
   path: string;
   canWrite: boolean;
-  onChanged: () => void;
+  onChanged: (message: string) => void;
   text: GrcMessages;
   locale: GrcLocale;
 }) {
   const revision = item.current_revision;
   const [showHistory, setShowHistory] = useState(false);
+  const [showArtifacts, setShowArtifacts] = useState(false);
   return (
     <li className="space-y-1 py-3 first:pt-0 last:pb-0">
       <p className="break-words font-medium">{item.title}</p>
@@ -72,6 +74,14 @@ function EvidenceItem({
           {new Date(revision.expires_at).toLocaleString(locale)}
         </time>
       </p>
+      <details onToggle={(event) => setShowArtifacts(event.currentTarget.open)} className="pt-2">
+        <summary className="cursor-pointer text-sm font-medium">{text.artifacts}</summary>
+        {showArtifacts && (
+          <EvidenceArtifacts path={path} evidenceId={item.id} currentRevisionId={revision.id}
+            canWrite={canWrite} text={text} locale={locale}
+            onChanged={() => onChanged(text.artifactUploaded)} />
+        )}
+      </details>
       <details onToggle={(event) => setShowHistory(event.currentTarget.open)} className="pt-2">
         <summary className="cursor-pointer text-sm font-medium">{text.evidenceHistory}</summary>
         {showHistory && (
@@ -88,7 +98,7 @@ function EvidenceItem({
               path={`${path}/evidence/${item.id}/revisions`}
               superseding
               text={text}
-              onChanged={onChanged}
+              onChanged={() => onChanged(text.evidenceSaved)}
             />
           </div>
         </details>
