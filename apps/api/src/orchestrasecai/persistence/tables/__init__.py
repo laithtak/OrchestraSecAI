@@ -15,6 +15,11 @@ from orchestrasecai.persistence.tables.core import (
     ScanTarget,
     User,
 )
+from orchestrasecai.persistence.tables.vulnerability_imports import (
+    ImportedFinding,
+    ImportedFindingObservation,
+    VulnerabilityImport,
+)
 
 __all__ = [
     "AgentSession",
@@ -24,6 +29,8 @@ __all__ = [
     "DomainVerificationChallenge",
     "Finding",
     "FindingEvidence",
+    "ImportedFinding",
+    "ImportedFindingObservation",
     "Organization",
     "Project",
     "Report",
@@ -32,4 +39,5 @@ __all__ = [
     "ScanPolicy",
     "ScanTarget",
     "User",
+    "VulnerabilityImport",
 ]
