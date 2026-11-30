@@ -92,10 +92,9 @@ test("records a conclusion, approves it with a different user, and invalidates i
     await expect(metric(reviewer, "Readiness").locator("dd").first()).toHaveText("33.3%");
     await expect(metric(reviewer, "Evidence coverage").locator("dd").first()).toHaveText("33.3%");
 
-    await author.getByText("Register new revision", { exact: true }).click();
-    const revisionForm = author.locator("details").filter({
-      has: author.locator("summary").getByText("Register new revision", { exact: true }),
-    });
+    const revisionSummary = author.locator("summary").filter({ hasText: /^Register new revision$/ });
+    await revisionSummary.click();
+    const revisionForm = author.locator("details").filter({ has: revisionSummary });
     await revisionForm.getByLabel("Source reference").fill("urn:fixture:access-review:v2");
     await revisionForm.getByLabel("Evidence summary").fill("A new synthetic review still needs assessment.");
     const superseded = author.waitForResponse((candidate) => {
@@ -105,6 +104,8 @@ test("records a conclusion, approves it with a different user, and invalidates i
     });
     await revisionForm.getByRole("button", { name: "Register new revision", exact: true }).click();
     await expectSuccessful(await superseded);
+    await author.locator("summary").filter({ hasText: /^Evidence revision history$/ }).click();
+    await expect(author.getByText("Revision 1 · urn:fixture:access-review:v1", { exact: true })).toBeVisible();
     await reviewer.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(metric(reviewer, "Readiness").locator("dd").first()).toHaveText("0%");
     await expect(metric(reviewer, "Evidence coverage").locator("dd").first()).toHaveText("0%");
