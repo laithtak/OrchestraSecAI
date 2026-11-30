@@ -112,3 +112,15 @@ flowchart LR
 PostgreSQL owns artifact business state and object identity. Object storage and the database have separate commit boundaries. Track incomplete operations explicitly. Keep quarantined objects out of user-facing endpoints, and use retry-safe processing and reconciliation for interrupted object writes or jobs. Reverify the object digest before extraction and when reconciling inconsistent state. The rollout needs a tested recovery procedure that reconciles the database and stored objects after restore.
 
 Retention determines eligible object and derived-index deletion. Freshness determines whether evidence contributes to readiness. The initial 90-day freshness setting is configurable and independent of the selected framework. Deletion and backup retention policies need a production decision covering review provenance, legal retention and customer-managed restores. Record the published behavior and verification in the engineering register when the retention workflow lands.
+
+### Synthetic retrieval evaluation
+
+From `apps/api` with migrated PostgreSQL, run the scoring unit tests and the bilingual retrieval evaluation. The HTTP test seeds synthetic ready index records and labeled queries to isolate ranking, citation provenance and filtering from the processing worker.
+
+```bash
+pytest -q -s tests/evaluation tests/integration/test_grc_retrieval_evaluation.py
+```
+
+Each English and Arabic group reports recall at five, mean reciprocal rank and local request latency. A no-match case tests that the search returns an empty result. Identical evidence outside the tenant or assessment, and quarantined, expired and superseded records, must never appear in the responses. Each hit must match the artifact, revision, hash and source location in the fixture.
+
+The scorer can also record model-specific mapping, citation support against reference labels, status agreement, abstention, output validity and reported cost. Retrieval-only records leave those metrics undefined. These small synthetic labels check known evidence relationships. Qualified regulatory interpretation, external provider benchmarks and broader multilingual performance require separate evaluation.
