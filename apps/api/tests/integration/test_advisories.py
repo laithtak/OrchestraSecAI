@@ -13,6 +13,7 @@ from orchestrasecai.domain.advisory_feeds import (
     AdvisoryDownload,
     AdvisorySource,
     InvalidAdvisoryFeed,
+    advisory_shard,
     parse_advisory_feed,
 )
 from orchestrasecai.domain.services.advisories import publish_snapshot, read_advisories
@@ -147,3 +148,37 @@ async def test_old_epss_publication_stays_stale_after_new_download(advisory_db):
     async with advisory_db() as db:
         result = await read_advisories(db, {CVE})
         assert result[AdvisorySource.first_epss].is_fresh(now) is False
+
+
+async def test_advisory_lookup_only_transfers_requested_json_entries(advisory_db, monkeypatch):
+    downloads = _fixtures(datetime.now(UTC))
+    epss = downloads[AdvisorySource.first_epss]
+    shard = advisory_shard(CVE)
+    other = "CVE-2026-12601"
+    assert advisory_shard(other) == shard
+    entry = epss.feed.shards[shard][CVE]
+    epss = replace(epss, feed=replace(epss.feed, shards={shard: {
+        CVE: entry,
+        other: {"score": 0.1, "percentile": 0.2},
+    }}, count=2))
+    async with advisory_db.begin() as db:
+        await publish_snapshot(db, AdvisorySource.first_epss, epss)
+        await publish_snapshot(db, AdvisorySource.cisa_kev, downloads[AdvisorySource.cisa_kev])
+
+    async with advisory_db() as db:
+        execute = db.execute
+
+        async def inspect_results(*args, **kwargs):
+            result = (await execute(*args, **kwargs)).freeze()
+            assert all(payload in ({}, entry, None) for _, _, payload in result.data)
+            return result()
+
+        monkeypatch.setattr(db, "execute", inspect_results)
+        missing = "CVE-2026-12857"
+        assert advisory_shard(missing) == shard
+        matches = await read_advisories(db, {CVE, missing})
+        assert matches[AdvisorySource.first_epss].entries == {CVE: entry}
+        assert matches[AdvisorySource.cisa_kev].entries == {CVE: {}}
+        empty = await read_advisories(db, set())
+        assert set(empty) == set(AdvisorySource)
+        assert all(not match.entries for match in empty.values())

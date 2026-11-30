@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, delete, select
+from sqlalchemy import SmallInteger, String, and_, column, delete, select, true, values
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -79,25 +79,30 @@ async def publish_snapshot(
 async def read_advisories(
     db: AsyncSession, cves: set[str]
 ) -> dict[AdvisorySource, AdvisoryMatches]:
-    wanted_shards: dict[int, set[str]] = {}
-    for cve in cves:
-        wanted_shards.setdefault(advisory_shard(cve), set()).add(cve)
+    if not cves:
+        snapshots = await db.scalars(select(AdvisorySnapshot))
+        return {AdvisorySource(snapshot.source): AdvisoryMatches(snapshot) for snapshot in snapshots}
+
+    # Query the requested JSON values without transferring complete shards.
+    wanted = values(
+        column("cve", String), column("shard", SmallInteger), name="wanted_advisories"
+    ).data([(cve, advisory_shard(cve)) for cve in sorted(cves)])
     rows = await db.execute(
-        select(AdvisorySnapshot, AdvisorySnapshotShard.shard, AdvisorySnapshotShard.entries)
+        select(AdvisorySnapshot, wanted.c.cve, AdvisorySnapshotShard.entries[wanted.c.cve])
+        .select_from(AdvisorySnapshot)
+        .join(wanted, true())
         .outerjoin(
             AdvisorySnapshotShard,
             and_(
                 AdvisorySnapshotShard.source == AdvisorySnapshot.source,
-                AdvisorySnapshotShard.shard.in_(wanted_shards),
+                AdvisorySnapshotShard.shard == wanted.c.shard,
             ),
         )
     )
     result: dict[AdvisorySource, AdvisoryMatches] = {}
-    for snapshot, shard, entries in rows:
+    for snapshot, cve, entry in rows:
         source = AdvisorySource(snapshot.source)
         matches = result.setdefault(source, AdvisoryMatches(snapshot))
-        if shard is not None:
-            matches.entries.update({
-                cve: entries[cve] for cve in wanted_shards[shard] if cve in entries
-            })
+        if entry is not None:
+            matches.entries[cve] = entry
     return result
