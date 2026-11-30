@@ -137,6 +137,8 @@ async def test_grc_readiness_uses_persisted_reviews_and_complete_inventory(
     paged = _response(await client.get(f"{path}/controls?limit=1&offset=1", headers=reader), 200)
     assert paged["total"] == 3 and len(paged["items"]) == 1
     assert (paged["limit"], paged["offset"]) == (1, 1)
+    out_of_bounds = await client.get(f"{path}/controls?limit=101", headers=reader)
+    assert out_of_bounds.status_code == 422
 
     replacement = _response(
         await client.post(
@@ -270,6 +272,10 @@ async def test_grc_rejects_invalid_references_duplicate_evidence_and_forged_auth
     analyst = tenant_a.headers("analyst")
     version_id, _ = catalog
     random_id = str(uuid4())
+    unauthenticated = await client.get(f"{GRC}/frameworks")
+    assert unauthenticated.status_code == 401
+    schema = _response(await client.get("/api/v1/openapi.json"), 200)
+    assert "get" in schema["paths"][f"{GRC}/assessments/{{assessment_id}}/readiness"]
     create = {"version_id": random_id, "title": "Invalid framework"}
     invalid_version = await client.post(f"{GRC}/assessments", json=create, headers=analyst)
     assert invalid_version.status_code == 404
@@ -300,6 +306,10 @@ async def test_grc_rejects_invalid_references_duplicate_evidence_and_forged_auth
         headers=analyst,
     )
     assert expiry.status_code == 422
+    oversized = await client.post(
+        f"{path}/evidence", json={**METADATA, "description": "x" * 4001}, headers=analyst
+    )
+    assert oversized.status_code == 422
     readiness = _response(await client.get(f"{path}/readiness", headers=analyst), 200)
     assert readiness["validated"] == 0
 
