@@ -12,7 +12,7 @@ from orchestrasecai.domain.grc import (
 
 
 def _validate_identifier(value: str) -> None:
-    if not value or value != value.strip():
+    if not isinstance(value, str) or not value or value != value.strip():
         raise ValueError("Identifiers must be nonempty and have no surrounding whitespace")
 
 
@@ -32,6 +32,8 @@ class FrameworkDefinition:
     control_ids: tuple[str, ...]
 
     def __post_init__(self) -> None:
+        if isinstance(self.control_ids, (str, bytes)):
+            raise TypeError("Framework controls must be a collection of identifiers")
         control_ids = tuple(self.control_ids)
         if not control_ids:
             raise ValueError("Framework must contain at least one control")

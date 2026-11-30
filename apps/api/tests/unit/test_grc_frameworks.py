@@ -77,3 +77,10 @@ def test_rejects_duplicate_registry_versions():
             FrameworkDefinition(V1, ("access",)),
             FrameworkDefinition(V1, ("audit",)),
         ])
+
+
+def test_rejects_scalar_inventory_and_nonstring_identifier():
+    with pytest.raises(TypeError, match="collection"):
+        FrameworkDefinition(V1, "access")
+    with pytest.raises(ValueError, match="nonempty"):
+        FrameworkDefinition(V1, (123,))
