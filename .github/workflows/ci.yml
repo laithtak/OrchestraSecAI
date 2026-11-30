@@ -3,8 +3,11 @@ name: CI
 on:
   push:
     branches: [main, master]
+  # Run the same checks for stacked PRs targeting feature branches.
   pull_request:
-    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
   api:
@@ -32,6 +35,8 @@ jobs:
         working-directory: apps/api
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -53,6 +58,8 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
