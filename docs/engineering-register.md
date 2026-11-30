@@ -4,12 +4,12 @@
 
 | Priority | Work | State and dependency |
 | --- | --- | --- |
-| P0 | [Stacked pull request CI](https://github.com/laithtak/OrchestraSecAI/pull/9) | Review open. The workflow needs to be present on stacked PR branches to run their checks. |
-| P0 | [GRC foundation](https://github.com/laithtak/OrchestraSecAI/pull/3) | Draft. Verify against current main and obtain integration approval. |
-| P0 | [Versioned framework inventories](https://github.com/laithtak/OrchestraSecAI/pull/8) | Draft. Stack on PR #3 and retarget after it integrates. [Issue #4](https://github.com/laithtak/OrchestraSecAI/issues/4) |
-| P0 | [Tenant-scoped assessments and evidence review](https://github.com/laithtak/OrchestraSecAI/issues/5) | Alpha workstream. Depends on the versioned registry. |
-| P0 | GRC API, UI and end-to-end verification | Alpha workstream. Align the API and web contracts, then exercise the persisted workflow with isolated tenants. |
-| P0 | [Tenant-owned vulnerability report import](https://github.com/laithtak/OrchestraSecAI/issues/7) | Independent of GRC. Coordinate migration lineage before integrating both branches. |
+| P0 | [Stacked pull request CI](https://github.com/laithtak/OrchestraSecAI/pull/9) | Hosted API and web checks passed. The equivalent workflow is on PR #3 and inherited by PR #8 and PR #11. |
+| P0 | [GRC foundation](https://github.com/laithtak/OrchestraSecAI/pull/3) | Draft. Verified current main ancestry and hosted API/web checks. Awaiting integration approval. |
+| P0 | [Versioned framework inventories](https://github.com/laithtak/OrchestraSecAI/pull/8) | Draft. Hosted API/web checks passed on the stack. Retarget after PR #3 integrates. [Issue #4](https://github.com/laithtak/OrchestraSecAI/issues/4) |
+| P0 | [Tenant-scoped assessments and evidence review](https://github.com/laithtak/OrchestraSecAI/issues/5) | [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11) implements the database-backed workflow on PR #8. |
+| P0 | GRC API, UI and end-to-end verification | [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11) contains the REST API and web workspace. |
+| P0 | [Tenant-owned vulnerability report import](https://github.com/laithtak/OrchestraSecAI/issues/7) | [PR #10](https://github.com/laithtak/OrchestraSecAI/pull/10) passed local and hosted checks independently. Coordinate migration lineage before integrating both branches. |
 | P1 | [Vulnerability advisory provenance and freshness](https://github.com/laithtak/OrchestraSecAI/issues/6) | Follow verified report import. Use approved public sources and replayable fixtures. |
 | Pilot | GCC framework content | Select a publisher and edition, verify usage rights, and confirm who approves interpretation. |
 | Later | SOC event intake, assessment authorization records and incident response cases | Require separate product scope, tenant checks, retention policy and operational approvals. |
@@ -38,6 +38,8 @@ The [PRD](product/prd.md) records requirements and unresolved product decisions.
 
 Verification for PR #8 was local on Python 3.12 with PostgreSQL 16, Redis 7 and mock AI. `ruff check src tests`, `alembic upgrade head`, `npm run lint` and `npm run build` passed. `pytest -q -rs` passed 250 API tests with zero skips, including 13 registry cases. [PR #8](https://github.com/laithtak/OrchestraSecAI/pull/8)
 
-The Alpha verification record must cover migrations, the full API suite, tenant and RBAC checks, concurrent reviews, evidence expiry and supersession, web lint, type checking, production build and browser workflow evidence. Record GitHub Actions results separately against the relevant PR and commit.
+On the Alpha branch, local Alembic upgrades applied through `004_grc_alpha` on PostgreSQL 16. Ruff and all 263 API tests passed, including ten GRC API workflow/security cases and two database integrity cases, with Redis 7 and mock AI. Web lint, TypeScript and the production build passed. The first full API run inherited `SEED_ENABLED=false` from the browser-server configuration, which caused the production-defaults test to fail. The successful rerun used the API suite's usual environment.
+
+Hosted API and web results are tracked against the tested commits. [PR #3](https://github.com/laithtak/OrchestraSecAI/actions/runs/46497996963) · [PR #8](https://github.com/laithtak/OrchestraSecAI/actions/runs/46498281308) · [PR #11 initial build](https://github.com/laithtak/OrchestraSecAI/actions/runs/46498808231) · [PR #10](https://github.com/laithtak/OrchestraSecAI/actions/runs/46498397944)
 
 Alpha API verification ran locally on PostgreSQL 16 and Redis 7. A fresh `alembic upgrade head` applied revisions 001 through `004_grc_alpha`. `pytest -q -rs tests/integration/test_api_grc.py` passed 10 tests with zero skips. The tests cover authentication, the full inventory, approval and rejection, retained conclusion and evidence history, supersession, expiry, concurrent reviews, role and tenant isolation, invalid inputs, OpenAPI and remediation. Running `python scripts/seed_grc_demo.py` twice produced three actors across the two demo organizations.

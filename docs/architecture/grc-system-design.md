@@ -64,6 +64,6 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 2. Register test evidence with a title, a source such as `fixture://access-review`, and a description. Link the current revision to `DEMO-01` and submit a compliant conclusion.
 3. Sign in as `grc-reviewer@orchestra.example` and approve that conclusion. The run shows three applicable controls, one validated control, and readiness and coverage of one third.
 4. Sign in again as the author and create a new revision of the same evidence. The earlier approval remains in history, while the control status becomes insufficient evidence and both aggregate percentages fall to zero.
-5. Sign in as `grc-outsider@orchestra.example`. The original run is absent from the assessment list, and a direct link to it fails.
+5. Sign in as `grc-outsider@orchestra.example`. The original run is absent from the assessment list, and a direct request for its API resource returns HTTP 404.
 
 Use the seed script with a loopback database in development or test mode. It accepts the password via its prompt or the `OSC_GRC_DEMO_PASSWORD` environment variable. The same test password is assigned to newly created local demo accounts. Re-running the seed script preserves existing accounts and passwords. The catalog and results are synthetic and describe an internal readiness measure.
