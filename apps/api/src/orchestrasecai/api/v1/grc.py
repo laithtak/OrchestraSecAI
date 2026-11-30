@@ -102,6 +102,13 @@ class Pagination:
 Paging = Annotated[Pagination, Depends()]
 
 
+async def commit_response[T](db: AsyncSession, response: T) -> T:
+    # A successful mutation must be committed before the response is sent.
+    # The shared DB dependency still rolls back if an earlier operation fails.
+    await db.commit()
+    return response
+
+
 async def published_version(
     db: AsyncSession, version_id: UUID
 ) -> tuple[GrcFrameworkVersion, GrcFramework]:
@@ -186,7 +193,7 @@ async def create_assessment(body: AssessmentIn, db: DB, user: AssessmentCreator)
     )
     db.add(assessment)
     await db.flush()
-    return AssessmentContext(assessment, version, framework).out()
+    return await commit_response(db, AssessmentContext(assessment, version, framework).out())
 
 
 @assessment_router.get("")
@@ -276,7 +283,7 @@ async def register_evidence(
     db.add(evidence)
     await db.flush()
     revision = await add_evidence_revision(db, evidence, 1, user.id, body)
-    return evidence_out(evidence, revision)
+    return await commit_response(db, evidence_out(evidence, revision))
 
 
 async def find_evidence(
@@ -325,7 +332,7 @@ async def revise_evidence(
         )
     ).one()
     revision = await add_evidence_revision(db, evidence, current.revision + 1, user.id, body)
-    return evidence_out(evidence, revision)
+    return await commit_response(db, evidence_out(evidence, revision))
 
 
 @assessment_router.post("/controls/{control_id}/conclusions", status_code=201)
@@ -379,7 +386,8 @@ async def submit_conclusion(
         ]
     )
     await db.flush()
-    return (await conclusion_outputs(db, context.assessment, [conclusion]))[conclusion.id]
+    output = (await conclusion_outputs(db, context.assessment, [conclusion]))[conclusion.id]
+    return await commit_response(db, output)
 
 
 @assessment_router.post("/conclusions/{conclusion_id}/review", status_code=201)
@@ -418,7 +426,7 @@ async def review_conclusion(
     )
     db.add(review)
     await db.flush()
-    return ReviewOut.model_validate(review)
+    return await commit_response(db, ReviewOut.model_validate(review))
 
 
 @assessment_router.get("/remediations")
@@ -452,7 +460,7 @@ async def create_remediation(
     )
     db.add(record)
     await db.flush()
-    return RemediationOut.model_validate(record)
+    return await commit_response(db, RemediationOut.model_validate(record))
 
 
 @assessment_router.patch("/remediations/{remediation_id}")
@@ -475,7 +483,7 @@ async def update_remediation(
         raise HTTPException(404, "Remediation not found")
     record.status = body.status
     await db.flush()
-    return RemediationOut.model_validate(record)
+    return await commit_response(db, RemediationOut.model_validate(record))
 
 
 router.include_router(assessment_router)
