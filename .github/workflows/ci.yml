@@ -50,6 +50,45 @@ jobs:
           MOCK_AI: "true"
           APP_ENV: test
         run: alembic upgrade head && pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install browser test dependencies
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Verify the GRC browser workflow
+        env:
+          DATABASE_URL: postgresql+asyncpg://orchestrasec:orchestrasec@127.0.0.1:5432/orchestrasecai
+          DATABASE_URL_SYNC: postgresql://orchestrasec:orchestrasec@127.0.0.1:5432/orchestrasecai
+          REDIS_URL: redis://127.0.0.1:6379/0
+          JWT_SECRET: ci-test-secret
+          MOCK_AI: "true"
+          APP_ENV: test
+          SEED_ENABLED: "false"
+          OTEL_ENABLED: "false"
+          RATE_LIMIT_REQUESTS_PER_MINUTE: "1000"
+          CORS_ORIGINS: http://127.0.0.1:53100
+          GRC_E2E_API_URL: http://127.0.0.1:58001
+          GRC_E2E_AUTHOR_EMAIL: grc-author@orchestra.example
+          GRC_E2E_REVIEWER_EMAIL: grc-reviewer@orchestra.example
+          GRC_E2E_OTHER_EMAIL: grc-outsider@orchestra.example
+        run: |
+          OSC_GRC_DEMO_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          echo "::add-mask::$OSC_GRC_DEMO_PASSWORD"
+          export OSC_GRC_DEMO_PASSWORD
+          export GRC_E2E_AUTHOR_PASSWORD="$OSC_GRC_DEMO_PASSWORD"
+          export GRC_E2E_REVIEWER_PASSWORD="$OSC_GRC_DEMO_PASSWORD"
+          export GRC_E2E_OTHER_PASSWORD="$OSC_GRC_DEMO_PASSWORD"
+
+          python scripts/seed_grc_demo.py
+          uvicorn orchestrasecai.main:app --host 127.0.0.1 --port 58001 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused \
+            "$GRC_E2E_API_URL/api/v1/health" >/dev/null
+          npm --prefix ../web run test:e2e
 
   web:
     runs-on: ubuntu-latest
@@ -63,8 +102,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: npm install
+      - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
         run: npm run build
