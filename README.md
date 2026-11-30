@@ -87,6 +87,12 @@ docker compose -f docker/compose/docker-compose.yml -f docker/compose/docker-com
 
 Set `MOCK_AI=false` and `VLLM_BASE_URL` to your inference endpoint.
 
+## GRC Alpha demo
+
+The GRC workspace uses PostgreSQL for synthetic framework assessments, evidence revisions,
+independent review, readiness and remediation. Run the local workflow with separate author
+and reviewer accounts using the [synthetic demo instructions](docs/architecture/grc-system-design.md#run-the-synthetic-demo-locally).
+
 ## Application environments
 
 `APP_ENV` accepts `development`, `test`, or `production` and defaults to `development`.

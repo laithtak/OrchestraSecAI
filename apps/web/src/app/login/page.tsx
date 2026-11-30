@@ -31,12 +31,13 @@ export default function LoginPage() {
         <p className="mb-6 text-sm text-slate-600">Passive security scanning platform</p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-sm font-medium">Email</label>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <label htmlFor="login-email" className="text-sm font-medium">Email</label>
+            <Input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </div>
           <div>
-            <label className="text-sm font-medium">Password</label>
+            <label htmlFor="login-password" className="text-sm font-medium">Password</label>
             <Input
+              id="login-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
