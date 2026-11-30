@@ -1,0 +1,78 @@
+# GRC Alpha system design
+
+This document records the design for the GRC Alpha under [issue #5](https://github.com/laithtak/OrchestraSecAI/issues/5). The implementation and verification status appear in the [engineering register](../engineering-register.md). [Platform architecture](../architecture.md)
+
+```mermaid
+flowchart LR
+    Analyst["Organization analyst"] --> UI["Next.js GRC workspace"]
+    Reviewer["Organization reviewer"] --> UI
+    Client["REST client"] --> Auth["FastAPI authentication and GRC permissions"]
+    UI --> Auth
+    Auth --> Rules["GRC workflows and readiness"]
+    Rules --> DB[("PostgreSQL")]
+```
+
+## Boundaries
+
+| Layer | Alpha responsibility |
+| --- | --- |
+| Next.js | Framework and control browser, assessment workspace, evidence registration, review, result display, assessment history and remediation overview. Localized copy and logical layout properties provide a path to Arabic RTL. The server determines the displayed score and effective control status. |
+| FastAPI | Versioned `/api/v1/grc` routes, strict Pydantic inputs, typed responses, bounded lists, and permission and tenant checks. The OpenAPI schema defines concrete resource paths and field names. |
+| Domain | Resolve the pinned inventory, derive effective statuses from current conclusions and evidence, and apply the existing deterministic scoring functions. |
+| PostgreSQL | Store global catalog and organization-owned runs, evidence, conclusions, reviews and remediation. Constrain references across tenant, assessment and version boundaries. |
+| Redis, ARQ, LangGraph | Continue supporting the existing platform. The GRC request path uses PostgreSQL and deterministic API code. |
+
+The existing JWT authentication dependency reads the active user, organization and role from PostgreSQL. GRC uses independent permission checks for framework discovery, assessment reads and writes, evidence management, review, approval, remediation and audit history. In the Alpha role mapping the organization owner has explicit review and approval grants. The administrator role has no review or approval grant. A submitter cannot review their own conclusion. Production business delegation remains a product decision.
+
+## Workflow and scoring
+
+1. Seed the synthetic `demo-grc` version 1 catalog. An assessment pins an immutable published version.
+2. Register organization-owned evidence metadata on an assessment. Each revision records server-derived time and expiry. Registering a later revision supersedes the earlier one while preserving history.
+3. Submit a conclusion with exact evidence revision references. Require a rationale for an applicability exclusion. A subsequent conclusion replaces the prior one in live readiness immediately and requires its own review. Pending and rejected conclusions contribute no readiness or coverage, while the previous approval remains in history.
+4. Record human review against the exact current conclusion. Serialize review, conclusion and evidence mutations under a common assessment lock. Multi-query reads take a shared lock so each response sees consistent assessment state. Successful writes are acknowledged after the database transaction commits.
+5. Read the pinned inventory and derive current effective statuses for readiness and gaps. Evidence is current when every mapped revision is the latest revision for its evidence record and the server clock precedes expiry. An evidence-backed conclusion requires mapped evidence to count as validated. The provisional Alpha lifetime is 90 days from server registration.
+6. Calculate readiness from compliant controls plus half credit for partially compliant controls, divided by applicable controls. Calculate coverage from applicable controls with a validated compliant, partial or non-compliant conclusion. Missing and unapproved conclusions stay unassessed. An approved conclusion with stale evidence becomes insufficient evidence. An approved non-applicability decision removes a control from the denominator. An empty applicable inventory yields an undefined readiness and coverage percentage.
+
+The Alpha presents readiness at query time. Retained catalog, evidence and review records preserve the inputs needed to reproduce historical decisions. An as-of reporting API requires a product decision about historical scoring policy and exports.
+
+## Operational design
+
+Use the existing PostgreSQL backup and deployment topology for SaaS and customer-managed installations. The Alpha introduces no additional services or recurring infrastructure spend. The assessment workspace registers bounded metadata such as a title, source and description. Treat source text as untrusted data without dereferencing it. File storage, regulatory content licensing, production evidence retention and governance actor provisioning remain pilot decisions.
+
+Each implementation branch uses a disposable PostgreSQL and Redis environment for automated checks. Integrate the foundation PR and its versioned-registry follow-up in order after approval, then retarget the stacked Alpha PR to the integrated base. Coordinate revision lineage with the separate vulnerability import branch before integrating both.
+
+## Run the synthetic demo locally
+
+Use a disposable PostgreSQL database and Redis instance bound to loopback. The [README](../../README.md#tests) shows how to start them and set `DATABASE_URL`, `DATABASE_URL_SYNC`, `REDIS_URL` and `APP_ENV=test`.
+
+From `apps/api` in the local API environment, apply the migrations, seed the demo actors with a test password at the prompt, and start the API.
+
+```bash
+alembic upgrade head
+python scripts/seed_grc_demo.py
+uvicorn orchestrasecai.main:app --host 127.0.0.1 --port 8000
+```
+
+From `apps/web`, start the frontend against that API.
+
+```bash
+npm ci
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
+```
+
+1. Sign in at `http://localhost:3000` as `grc-author@orchestra.example`. Open GRC at `/grc`, choose the synthetic demonstration framework version 1 and create a run.
+2. Register test evidence with a title, a source such as `fixture://access-review`, and a description. Link the current revision to `DEMO-01` and submit a compliant conclusion.
+3. Sign in as `grc-reviewer@orchestra.example` and approve that conclusion. The run shows three applicable controls, one validated control, and readiness and coverage of one third.
+4. Sign in again as the author and create a new revision of the same evidence. The earlier approval remains in history, while the control status becomes insufficient evidence and both aggregate percentages fall to zero.
+5. Sign in as `grc-outsider@orchestra.example`. The original run is absent from the assessment list, and a direct request for its API resource returns HTTP 404.
+
+Use the seed script with a loopback database in development or test mode. It accepts the password via its prompt or the `OSC_GRC_DEMO_PASSWORD` environment variable. The same test password is assigned to newly created local demo accounts. Re-running the seed script preserves existing accounts and passwords. The catalog and results are synthetic and describe an internal readiness measure.
+
+For the automated Chromium scenario, use a loopback API on port 58001 with CORS
+origin `http://127.0.0.1:53100`, or set `GRC_E2E_API_URL` to the actual loopback
+API origin. From `apps/web`, install Chromium with `npx playwright install chromium`
+and run `npm run test:e2e` with `GRC_E2E_AUTHOR_EMAIL`, `GRC_E2E_REVIEWER_EMAIL`,
+`GRC_E2E_OTHER_EMAIL`, and their matching `*_PASSWORD` environment variables.
+The test starts its own Next.js server on port 53100. The pull request workflow
+provisions a disposable PostgreSQL database, Redis, and test accounts to exercise
+the same browser path.

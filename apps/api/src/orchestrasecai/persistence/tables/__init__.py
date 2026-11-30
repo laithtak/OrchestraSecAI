@@ -15,6 +15,18 @@ from orchestrasecai.persistence.tables.core import (
     ScanTarget,
     User,
 )
+from orchestrasecai.persistence.tables.grc import (
+    GrcAssessment,
+    GrcConclusion,
+    GrcControl,
+    GrcEvidence,
+    GrcEvidenceMapping,
+    GrcEvidenceRevision,
+    GrcFramework,
+    GrcFrameworkVersion,
+    GrcRemediation,
+    GrcReview,
+)
 
 __all__ = [
     "AgentSession",
@@ -24,6 +36,16 @@ __all__ = [
     "DomainVerificationChallenge",
     "Finding",
     "FindingEvidence",
+    "GrcAssessment",
+    "GrcConclusion",
+    "GrcControl",
+    "GrcEvidence",
+    "GrcEvidenceMapping",
+    "GrcEvidenceRevision",
+    "GrcFramework",
+    "GrcFrameworkVersion",
+    "GrcRemediation",
+    "GrcReview",
     "Organization",
     "Project",
     "Report",
