@@ -1,4 +1,4 @@
-import type { LabelHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { useId, type LabelHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { GrcMessages } from "@/lib/grc-messages";
@@ -9,8 +9,16 @@ export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElem
   return <label className={cn("block space-y-1.5 text-sm font-medium", className)} {...props} />;
 }
 
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cn(fieldClass, props.className)} />;
+export function LabeledSelect({
+  label, ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  const labelId = useId();
+  return (
+    <Label>
+      <span id={labelId}>{label}</span>
+      <select {...props} aria-labelledby={labelId} className={cn(fieldClass, props.className)} />
+    </Label>
+  );
 }
 
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {

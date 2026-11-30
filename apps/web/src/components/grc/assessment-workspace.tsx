@@ -7,7 +7,7 @@ import { AssessmentHistory, RemediationOverview } from "@/components/grc/assessm
 import { AssessmentResults } from "@/components/grc/assessment-results";
 import { ControlWorkspace } from "@/components/grc/control-workspace";
 import { EvidenceRegister } from "@/components/grc/evidence";
-import { Label, Notice, Pagination, Select } from "@/components/grc/ui";
+import { LabeledSelect, Notice, Pagination } from "@/components/grc/ui";
 import { useGrcQuery } from "@/hooks/useGrcQuery";
 import { assessmentPath, grcError, listPath, type AssessedControl, type Assessment, type Page, type Permission } from "@/lib/grc";
 import type { GrcLocale, GrcMessages } from "@/lib/grc-messages";
@@ -65,15 +65,12 @@ export function AssessmentWorkspace({
         {query.error ? <Notice error>{grcError(query.error, text)}</Notice> : null}
         {query.data?.total === 0 && <Notice>{text.controlsEmpty}</Notice>}
         {!!controls.length && (
-          <Label>
-            <span>{text.control}</span>
-            <Select value={selected?.id ?? ""} onChange={(event) => setControlId(event.target.value)}>
-              <option value="">{text.chooseControl}</option>
-              {controls.map((control) => (
-                <option key={control.id} value={control.id}>{control.code} · {control.title}</option>
-              ))}
-            </Select>
-          </Label>
+          <LabeledSelect label={text.control} value={selected?.id ?? ""} onChange={(event) => setControlId(event.target.value)}>
+            <option value="">{text.chooseControl}</option>
+            {controls.map((control) => (
+              <option key={control.id} value={control.id}>{control.code} · {control.title}</option>
+            ))}
+          </LabeledSelect>
         )}
         {query.data && (
           <Pagination offset={offset} limit={query.data.limit} text={text}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AssessmentList } from "@/components/grc/assessment-list";
 import { AssessmentWorkspace } from "@/components/grc/assessment-workspace";
 import { FrameworkLibrary } from "@/components/grc/framework-library";
-import { Label, Notice, Select } from "@/components/grc/ui";
+import { LabeledSelect, Notice } from "@/components/grc/ui";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { useGrcQuery } from "@/hooks/useGrcQuery";
 import { api, getToken } from "@/lib/api";
@@ -54,17 +54,14 @@ export default function GrcPage() {
       <div className="space-y-6" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-2xl font-bold">{text.title}</h1>
-          <Label className="min-w-36">
-            <span>{text.language}</span>
-            <Select value={locale} onChange={(event) => {
-              const value = event.target.value === "ar" ? "ar" : "en";
-              setLocale(value);
-              localStorage.setItem(localeKey, value);
-            }}>
-              <option value="en" lang="en">English</option>
-              <option value="ar" lang="ar">العربية</option>
-            </Select>
-          </Label>
+          <LabeledSelect label={text.language} value={locale} onChange={(event) => {
+            const value = event.target.value === "ar" ? "ar" : "en";
+            setLocale(value);
+            localStorage.setItem(localeKey, value);
+          }}>
+            <option value="en" lang="en">English</option>
+            <option value="ar" lang="ar">العربية</option>
+          </LabeledSelect>
         </div>
         {sessionError ? <Notice error>{grcError(sessionError, text)}</Notice> : null}
         {query.error ? <Notice error>{grcError(query.error, text)}</Notice> : null}

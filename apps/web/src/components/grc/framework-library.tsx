@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label, Notice, Pagination, Select } from "@/components/grc/ui";
+import { Label, LabeledSelect, Notice, Pagination } from "@/components/grc/ui";
 import { useGrcQuery } from "@/hooks/useGrcQuery";
 import {
   grcError, listPath, writeGrc,
@@ -35,18 +35,15 @@ export function FrameworkLibrary({
       {query.loading && <Notice>{text.loading}</Notice>}
       {query.data && options.length === 0 && <Notice>{text.noFrameworks}</Notice>}
       {options.length > 0 && (
-        <Label>
-          <span>{text.framework}</span>
-          <Select
-            value={framework?.id ?? ""}
-            onChange={(event) => {
-              setFramework(options.find((item) => item.id === event.target.value) ?? null);
-            }}
-          >
-            <option value="">{text.selectFramework}</option>
-            {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </Select>
-        </Label>
+        <LabeledSelect label={text.framework}
+          value={framework?.id ?? ""}
+          onChange={(event) => {
+            setFramework(options.find((item) => item.id === event.target.value) ?? null);
+          }}
+        >
+          <option value="">{text.selectFramework}</option>
+          {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </LabeledSelect>
       )}
       {query.data && (
         <Pagination offset={offset} limit={query.data.limit} text={text}
@@ -85,15 +82,12 @@ function FrameworkVersions({
       {query.loading && <Notice>{text.loading}</Notice>}
       {query.data && options.length === 0 && <Notice>{text.noVersions}</Notice>}
       {options.length > 0 && (
-        <Label>
-          <span>{text.frameworkVersion}</span>
-          <Select value={version?.id ?? ""} onChange={(event) => {
-            setVersion(options.find((item) => item.id === event.target.value) ?? null);
-          }}>
-            <option value="">{text.selectVersion}</option>
-            {options.map((item) => <option key={item.id} value={item.id}>{item.version}</option>)}
-          </Select>
-        </Label>
+        <LabeledSelect label={text.frameworkVersion} value={version?.id ?? ""} onChange={(event) => {
+          setVersion(options.find((item) => item.id === event.target.value) ?? null);
+        }}>
+          <option value="">{text.selectVersion}</option>
+          {options.map((item) => <option key={item.id} value={item.id}>{item.version}</option>)}
+        </LabeledSelect>
       )}
       {query.data && (
         <Pagination offset={offset} limit={query.data.limit} text={text}

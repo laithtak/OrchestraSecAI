@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Label, Notice, Pagination, Select, Textarea } from "@/components/grc/ui";
+import { Label, LabeledSelect, Notice, Pagination, Textarea } from "@/components/grc/ui";
 import { useGrcQuery } from "@/hooks/useGrcQuery";
 import {
   grcError, listPath, proposedStatuses, writeGrc,
@@ -61,6 +61,7 @@ export function ConclusionDetails({
         {" · "}{text.revision} {conclusion.revision}
       </p>
       <p className="text-slate-600">{conclusion.rationale}</p>
+      <p className="text-xs text-slate-600">{text.submittedBy} · <bdi>{conclusion.submitted_by}</bdi></p>
       <time dateTime={conclusion.submitted_at} className="block text-xs text-slate-600">
         {new Date(conclusion.submitted_at).toLocaleString(locale)}
       </time>
@@ -79,6 +80,9 @@ export function ConclusionDetails({
         {conclusion.review && (
           <>
             <p className="text-slate-600">{conclusion.review.rationale}</p>
+            <p className="text-xs text-slate-600">
+              {text.reviewedBy} · <bdi>{conclusion.review.reviewed_by}</bdi>
+            </p>
             <time dateTime={conclusion.review.reviewed_at} className="text-xs text-slate-600">
               {new Date(conclusion.review.reviewed_at).toLocaleString(locale)}
             </time>
@@ -127,21 +131,18 @@ function ConclusionForm({
 
   return (
     <form onSubmit={submit} className="space-y-3 border-t border-slate-200 pt-4">
-      <Label>
-        <span>{text.conclusion}</span>
-        <Select
-          value={status}
-          onChange={(event) => {
-            const value = proposedStatuses.find((candidate) => candidate === event.target.value);
-            if (value) setStatus(value);
-          }}
-        >
-          {proposedStatuses.map((value) => <option key={value} value={value}>{text[value]}</option>)}
-        </Select>
-      </Label>
+      <LabeledSelect label={text.conclusion}
+        value={status}
+        onChange={(event) => {
+          const value = proposedStatuses.find((candidate) => candidate === event.target.value);
+          if (value) setStatus(value);
+        }}
+      >
+        {proposedStatuses.map((value) => <option key={value} value={value}>{text[value]}</option>)}
+      </LabeledSelect>
       <Label>
         <span>{text.rationale}</span>
-        <Textarea required maxLength={2000} value={rationale} onChange={(event) => setRationale(event.target.value)} />
+        <Textarea required maxLength={4000} value={rationale} onChange={(event) => setRationale(event.target.value)} />
       </Label>
       {needsEvidence && (
         <EvidencePicker path={path} revision={revision} text={text} selected={selected} onSelect={setSelected} />
@@ -173,22 +174,19 @@ function EvidencePicker({
       {query.error ? <Notice error>{grcError(query.error, text)}</Notice> : null}
       {query.data?.total === 0 && <Notice>{text.noEvidence}</Notice>}
       {items.length > 0 && (
-        <Label>
-          <span>{text.selectRevision}</span>
-          <Select value="" disabled={selected.length >= 20} onChange={(event) => {
-            const item = items.find((candidate) => candidate.id === event.target.value);
-            if (item) onSelect([...selected.filter((candidate) => candidate.id !== item.id), item]);
-          }}>
-            <option value="">{text.selectEvidence}</option>
-            {items.map((item) => (
-              <option key={item.id} value={item.id} disabled={
-                selected.some((candidate) => candidate.current_revision.id === item.current_revision.id)
-              }>
-                {item.title} · {text.revision} {item.current_revision.revision}
-              </option>
-            ))}
-          </Select>
-        </Label>
+        <LabeledSelect label={text.selectRevision} value="" disabled={selected.length >= 50} onChange={(event) => {
+          const item = items.find((candidate) => candidate.id === event.target.value);
+          if (item) onSelect([...selected.filter((candidate) => candidate.id !== item.id), item]);
+        }}>
+          <option value="">{text.selectEvidence}</option>
+          {items.map((item) => (
+            <option key={item.id} value={item.id} disabled={
+              selected.some((candidate) => candidate.current_revision.id === item.current_revision.id)
+            }>
+              {item.title} · {text.revision} {item.current_revision.revision}
+            </option>
+          ))}
+        </LabeledSelect>
       )}
       {query.data && (
         <Pagination offset={offset} limit={query.data.limit} text={text}
@@ -250,7 +248,7 @@ function ReviewForm({
     <form onSubmit={submit} className="space-y-3">
       <Label>
         <span>{text.note}</span>
-        <Textarea required maxLength={2000} value={rationale} onChange={(event) => setRationale(event.target.value)} />
+        <Textarea required maxLength={4000} value={rationale} onChange={(event) => setRationale(event.target.value)} />
       </Label>
       {error ? <Notice error>{grcError(error, text)}</Notice> : null}
       <div className="flex flex-wrap gap-2">
