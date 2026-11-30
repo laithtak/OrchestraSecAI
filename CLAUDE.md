@@ -1,6 +1,6 @@
 # Aegentra — Autonomous Engineering Constitution
 
-Product working name: **Aegentra** (provisional; legal/trademark clearance pending).
+Product working name: **Aegentra** is a TEMPORARY PLACEHOLDER ONLY. An existing Australian cybersecurity/GRC business uses this name; do not adopt, publish as a new company identity, buy domains, or rename the repository to Aegentra. Select a distinct name after trademark/domain clearance.
 GitHub repository currently `laithtak/OrchestraSecAI`; do not assume it has been renamed.
 Mission: evolve the existing authorized passive web-scanning platform into an AI-native enterprise GRC and vulnerability-intelligence platform for Saudi Arabia/GCC, with hybrid SaaS and private deployment and model-agnostic inference.
 
