@@ -12,6 +12,7 @@ from orchestrasecai.api.v1 import (
     scans,
     targets,
     vulnerability_imports,
+    vulnerability_triage,
 )
 
 api_router = APIRouter(prefix="/api/v1")
@@ -30,3 +31,4 @@ api_router.include_router(findings.router)
 api_router.include_router(reports.router)
 api_router.include_router(grc.router)
 api_router.include_router(vulnerability_imports.router)
+api_router.include_router(vulnerability_triage.router)
