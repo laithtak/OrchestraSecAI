@@ -92,7 +92,11 @@ def _decode_response(kind: ProviderKind, payload: dict) -> ProviderResult:
             if choice["finish_reason"] != "stop":
                 raise InvalidProviderOutput("Provider completion did not finish normally")
             message = choice["message"]
-            if message.get("tool_calls") or message.get("refusal"):
+            if (
+                message.get("role", "assistant") != "assistant"
+                or message.get("tool_calls") is not None
+                or message.get("refusal") is not None
+            ):
                 raise InvalidProviderOutput("Provider completion must contain only text")
             output = message["content"]
             usage = _reported_usage(payload.get("usage"), "prompt_tokens", "completion_tokens")
