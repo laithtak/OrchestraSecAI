@@ -1,5 +1,6 @@
 """Cited proposals remain advisory and bounded to live tenant evidence."""
 
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from types import SimpleNamespace
 from uuid import UUID, uuid4
@@ -48,6 +49,7 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
             media_type="text/plain", size_bytes=12,
             sha256=sha256(b"synthetic").hexdigest(), classification="restricted",
             status="ready", attempts=1,
+            purge_after=datetime.now(UTC) + timedelta(days=365),
         ))
         db.add(GrcArtifactChunk(
             artifact_id=artifact_id, org_id=tenant_a.org_id,
