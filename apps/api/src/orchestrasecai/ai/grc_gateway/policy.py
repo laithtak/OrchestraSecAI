@@ -68,6 +68,22 @@ def is_private_inference_host(host: str) -> bool:
     return isinstance(address, IPv6Address) and address in _PRIVATE_V6
 
 
+def is_external_inference_host(host: str) -> bool:
+    """External providers require a DNS name outside local naming zones."""
+    name = host.lower().rstrip(".")
+    if (
+        "." not in name
+        or name == "localhost"
+        or name.endswith((".localhost", ".local", ".internal", ".home.arpa"))
+    ):
+        return False
+    try:
+        ip_address(name)
+    except ValueError:
+        return True
+    return False
+
+
 class ProviderConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
@@ -110,7 +126,7 @@ class ProviderConfig(BaseModel):
             if not is_private_inference_host(parsed.hostname):
                 raise ValueError("Private inference requires a literal loopback or private address")
         else:
-            if parsed.scheme != "https" or is_private_inference_host(parsed.hostname):
+            if parsed.scheme != "https" or not is_external_inference_host(parsed.hostname):
                 raise ValueError("External inference requires HTTPS")
             if self.secret_env is None:
                 raise ValueError("External inference requires an explicit deployment secret")
