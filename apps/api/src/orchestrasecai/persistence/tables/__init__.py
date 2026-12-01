@@ -34,6 +34,8 @@ from orchestrasecai.persistence.tables.vulnerability_imports import (
     VulnerabilityImport,
 )
 
+from orchestrasecai.persistence.tables.grc_catalog import GrcCatalogDraft, GrcCatalogPublication
+
 __all__ = [
     "AdvisorySnapshot",
     "AdvisorySnapshotShard",
@@ -45,6 +47,8 @@ __all__ = [
     "Finding",
     "FindingEvidence",
     "GrcAssessment",
+    "GrcCatalogDraft",
+    "GrcCatalogPublication",
     "GrcConclusion",
     "GrcControl",
     "GrcEvidence",

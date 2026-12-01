@@ -24,6 +24,9 @@ from orchestrasecai.persistence.base import Base
 class GrcFramework(Base):
     __tablename__ = "grc_frameworks"
     __table_args__ = (
+        Index("uq_grc_framework_public_key", "key", unique=True, postgresql_where=text("org_id IS NULL")),
+        Index("uq_grc_framework_org_key", "org_id", "key", unique=True, postgresql_where=text("org_id IS NOT NULL")),
+        CheckConstraint("org_id IS NULL OR synthetic", name="ck_grc_org_framework_synthetic"),
         CheckConstraint(
             "key <> '' AND key !~ '^[[:space:]]|[[:space:]]$'",
             name="ck_grc_framework_key",
@@ -31,7 +34,8 @@ class GrcFramework(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    key: Mapped[str] = mapped_column(String(100), unique=True)
+    key: Mapped[str] = mapped_column(String(100))
+    org_id: Mapped[UUID | None] = mapped_column(ForeignKey("organizations.id"))
     name: Mapped[str] = mapped_column(String(200))
     synthetic: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
