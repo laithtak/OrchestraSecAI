@@ -1,30 +1,29 @@
 # Engineering checkpoint
 
-Updated 2026-12-01, Asia/Amman.
+Updated 2026-12-01, Asia/Amman. This file records current remote work so a restored session can continue without repeating Alpha implementation.
 
-## Current task
+## Integrated baseline
 
-Develop AI-Native GRC Beta on Alpha release v0.2.0-alpha. Main is e278a118ea45299669f5b5164407534f23978052. All six authorized Alpha PRs are merged, and hosted CI passed on this main commit.
+Main `e278a118ea45299669f5b5164407534f23978052` contains merged PRs #9, #3, #8, #10, #11 and #12. Hosted CI passed at [run 46504720548](https://github.com/laithtak/OrchestraSecAI/actions/runs/46504720548). Main includes the upload transaction release and advisory per-CVE projection resource fixes. The annotated `v0.2.0-alpha` tag points to that main commit. The reconciled Alpha Alembic lineage has one head. No Beta branch has been merged or deployed.
 
-Evidence branch feat/grc-evidence-artifacts is at 250c40b. Draft PR #14 contains quarantined upload, private object storage, malware scan gate, bounded extraction, PostgreSQL text search, preview, and download. Ruff, compilation, parser smoke, and single Alembic head check passed locally. Database-backed test skipped because the restored environment has no Docker socket. Hosted CI is pending.
+## Current Beta branches
 
-## Recovered work
-
-| Worktree | State | Next action |
+| Branch and PR | Tested head | Evidence and next action |
 | --- | --- | --- |
-| osc-beta-artifacts | Pushed in PR #14 | Inspect CI and fix failures. |
-| grc-beta-gateway | Uncommitted gateway and tests | Commit, rebase, run tests, open draft PR. |
-| osc-grc-catalog | Uncommitted catalog and migration | Commit, reconcile migrations, verify, open draft PR. |
-| grc-beta-web | Local artifact and AI settings UI | Rebase after API contracts settle. |
-| osc-grc-beta-docs | Local documentation and evaluation commits | Rebase and verify evaluation. |
-| osc-beta-vulnerability | Local vulnerability UI commit | Rebase, verify, open draft PR. |
-| osc-beta-vulnerability-triage | Uncommitted backend and migration | Finish and verify. |
-| grc-proposal-persistence | Local proposal schema commit | Reparent after artifact migration. |
+| `feat/grc-evidence-artifacts`, [#14](https://github.com/laithtak/OrchestraSecAI/pull/14) | `a1b4628` | Hosted API and web CI passed at [run 46600372785](https://github.com/laithtak/OrchestraSecAI/actions/runs/46600372785), including fresh migration and PostgreSQL pytest. Private storage and malware scanning are required before upload. Review storage reconciliation and retention before merge. |
+| `feat/grc-beta-model-gateway`, [#15](https://github.com/laithtak/OrchestraSecAI/pull/15) | `86fca07` | Hosted API and web CI passed at [run 46600023395](https://github.com/laithtak/OrchestraSecAI/actions/runs/46600023395); 25 focused gateway unit tests passed locally. No live provider call has run. |
+| `feat/grc-beta-vulnerability-ui`, [#16](https://github.com/laithtak/OrchestraSecAI/pull/16) | `dee6893` | Hosted API and web CI passed at [run 46600385563](https://github.com/laithtak/OrchestraSecAI/actions/runs/46600385563). Complete a live browser import and advisory workflow before merge. |
+| `feat/grc-beta-artifact-web`, [#17](https://github.com/laithtak/OrchestraSecAI/pull/17) | `3ae902b` | Stacked on #14. Local web lint and typecheck passed. Hosted CI pending; artifact Playwright case needs private object storage and scanner. |
+| `feat/grc-catalog-governance`, [#18](https://github.com/laithtak/OrchestraSecAI/pull/18) | `f7d5b62` | Tenant-scoped synthetic catalog draft/publication API, migration and focused tests. Local Ruff/compile passed; hosted PostgreSQL CI pending. Its independent migration and #14's migration both follow revision 006, so reconcile lineage before merging both. |
+| `feat/grc-beta-retrieval-eval`, [#19](https://github.com/laithtak/OrchestraSecAI/pull/19) | `924228a` before this checkpoint | Stacked on #14. Local Ruff and four evaluation unit tests passed. Hosted PostgreSQL evaluation pending. |
+| `feat/grc-beta-ai-settings-web`, [#20](https://github.com/laithtak/OrchestraSecAI/pull/20) | `9c1cf19` | Stacked on #15. Local lint, typecheck and Playwright test discovery passed. Hosted CI pending; browser scenario unexecuted. |
 
-## Constraints
+Further independent work is in progress on artifact retention and durable upload reconciliation, pgvector hybrid retrieval, cited proposal persistence, and adversarial gateway testing. The original recovered worktrees are preserved.
 
-The restored environment has no managed Docker socket. PostgreSQL integration must run in hosted CI unless an equivalent database becomes available. Object storage and malware scanning have no configured service here, so tests use injected synthetic services. External model credentials and reviewed regulatory content are unavailable. The published framework remains synthetic.
+## Current blockers and limits
+
+The restored cloud environment has no managed Docker socket, so database-backed tests run in hosted CI. No object storage, ClamAV socket, external model credentials or licensed regulatory corpus is configured here. Tests use synthetic data and injected services. Real regulatory ingestion needs publisher rights and expert content review. No production deployment or Beta merge is authorized.
 
 ## Next executable action
 
-Check PR #14 hosted CI. Correct failures on the artifact branch and push. Add a tested storage reconciliation path. Continue gateway and catalog branches independently.
+Inspect the latest hosted CI for #17 through #20, fix failing heads, then verify the retention, vector, and proposal branches. Build an integration branch to reconcile all Beta migration heads and run combined API/browser acceptance before requesting merge approval. Keep drafts small and update this checkpoint at each pushed milestone.
