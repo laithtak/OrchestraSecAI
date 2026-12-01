@@ -107,7 +107,7 @@ def _ocr_pdf_page(path: Path, number: int, language: str) -> str:
 
 def _pdf_file(
     path: Path, *, ocr_enabled: bool = False, ocr_language: str = "eng"
-) -> Iterator[tuple[int | None, str | None, str]]:
+) -> Iterator[tuple[int | None, str | None, str, list[str] | None]]:
     with path.open("rb") as stream:
         reader = PdfReader(stream, strict=True)
         if reader.is_encrypted:
@@ -148,10 +148,10 @@ def _pdf_file(
                     raise RejectedDocument("PDF exceeds the OCR page limit")
                 text = _ocr_pdf_page(path, number, ocr_language)
                 section = "OCR page"
-            yield number, section, text
+            yield number, section, text, None
 
 
-def _docx_file(path: Path) -> Iterator[tuple[int | None, str | None, str]]:
+def _docx_file(path: Path) -> Iterator[tuple[int | None, str | None, str, list[str] | None]]:
     with ZipFile(path) as archive:
         entries = archive.infolist()
         if len(entries) > 1_000 or sum(item.file_size for item in entries) > MAX_ARCHIVE_SIZE:
@@ -190,27 +190,29 @@ def _docx_file(path: Path) -> Iterator[tuple[int | None, str | None, str]]:
             raise RejectedDocument("DOCX contains embedded or active content")
     for position, paragraph in enumerate(document.iter(WORD_NAMESPACE + "p"), 1):
         text = " ".join(node.text or "" for node in paragraph.iter(WORD_NAMESPACE + "t"))
-        yield None, f"paragraph {position}", text
+        yield None, f"paragraph {position}", text, None
 
 
-def _text_file(path: Path, kind: str) -> Iterator[tuple[int | None, str | None, str]]:
+def _text_file(
+    path: Path, kind: str
+) -> Iterator[tuple[int | None, str | None, str, list[str] | None]]:
     with path.open(encoding="utf-8-sig", newline="") as source:
         if kind == ".json":
             raw = source.read(MAX_TEXT + 1)
             if len(raw) > MAX_TEXT:
                 raise RejectedDocument("JSON exceeds text limit")
             json.loads(raw)
-            yield None, "JSON", raw
+            yield None, "JSON", raw, None
         elif kind == ".csv":
             for number, row in enumerate(csv.reader(source, strict=True), 1):
                 if number > MAX_ROWS or len(row) > 200:
                     raise RejectedDocument("CSV exceeds row or column limits")
-                yield None, f"row {number}", " | ".join(row)
+                yield None, f"row {number}", " | ".join(row), row
         else:
             raw = source.read(MAX_TEXT + 1)
             if len(raw) > MAX_TEXT:
                 raise RejectedDocument("Text exceeds extraction limit")
-            yield None, None, raw
+            yield None, None, raw, None
 
 
 def extract(
@@ -224,7 +226,7 @@ def extract(
         pages = _text_file(path, kind)
     chunks = []
     total = 0
-    for page, section, text in pages:
+    for page, section, text, cells in pages:
         total += len(text)
         if total > MAX_TEXT or "\x00" in text:
             raise RejectedDocument("Document exceeds text constraints")
@@ -236,7 +238,8 @@ def extract(
             language, confidence = language_hint(part)
             chunks.append(
                 {"page": page, "section": section, "text": part,
-                 "language": language, "language_confidence": confidence}
+                 "language": language, "language_confidence": confidence,
+                 "table_cells": cells if cells is not None and len(text) <= MAX_CHUNK else None}
             )
         if len(chunks) > 3_000:
             raise RejectedDocument("Document exceeds chunk limit")

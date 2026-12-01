@@ -86,6 +86,7 @@ class SearchResult(Record):
     text: str
     language: Literal["en", "ar", "unknown"]
     language_confidence: float
+    table_cells: list[str] | None
 
 
 async def _receive(request: Request, stream: BinaryIO, kind: str) -> tuple[int, str]:
