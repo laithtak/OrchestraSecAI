@@ -34,6 +34,7 @@ from orchestrasecai.persistence.tables.grc_artifact import (
     GrcArtifactEmbedding,
     GrcArtifactUploadIntent,
 )
+from orchestrasecai.persistence.tables.grc_catalog import GrcCatalogDraft, GrcCatalogPublication
 from orchestrasecai.persistence.tables.grc_proposal import GrcProposal
 from orchestrasecai.persistence.tables.vulnerability_imports import (
     ImportedFinding,
@@ -56,6 +57,8 @@ __all__ = [
     "GrcArtifactEmbedding",
     "GrcArtifactUploadIntent",
     "GrcAssessment",
+    "GrcCatalogDraft",
+    "GrcCatalogPublication",
     "GrcConclusion",
     "GrcControl",
     "GrcEvidence",
