@@ -36,6 +36,7 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
     outsider = tenant_b.headers()
     store = MemoryStore()
     monkeypatch.setattr(get_settings(), "grc_artifact_bucket", "test-private")
+    monkeypatch.setattr(get_settings(), "grc_artifact_clamd_socket", "/synthetic/clamd.sock")
     monkeypatch.setattr(grc_artifacts, "artifact_store", lambda: store)
     monkeypatch.setattr(worker, "artifact_store", lambda: store)
     monkeypatch.setattr(worker, "malware_scan", lambda _data: None)
@@ -58,6 +59,13 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
     assert evidence.status_code == 201
     evidence_id = evidence.json()["id"]
     upload_path = f"{path}/evidence/{evidence_id}/artifacts"
+    monkeypatch.setattr(get_settings(), "grc_artifact_clamd_socket", "")
+    unavailable = await client.post(
+        upload_path, headers=author, params={"filename": "policy.txt"}, content=DOCUMENT
+    )
+    assert unavailable.status_code == 503
+    assert store.objects == {}
+    monkeypatch.setattr(get_settings(), "grc_artifact_clamd_socket", "/synthetic/clamd.sock")
     uploaded = await client.post(
         upload_path, headers=author, params={"filename": "policy.txt"}, content=DOCUMENT
     )

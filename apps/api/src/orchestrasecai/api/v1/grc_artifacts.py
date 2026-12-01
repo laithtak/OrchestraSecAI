@@ -125,8 +125,9 @@ async def upload_artifact(
     context = await load_assessment(db, user.org_id, assessment_id)
     await find_evidence(db, context.assessment, evidence_id)
     await db.rollback()  # An incomplete client body must not hold a tenant DB connection.
-    if not get_settings().grc_artifact_bucket:
-        raise HTTPException(503, "Artifact storage not configured")
+    settings = get_settings()
+    if not settings.grc_artifact_bucket or not settings.grc_artifact_clamd_socket:
+        raise HTTPException(503, "Evidence storage and malware scanning must be configured")
     if _transfer_slots.locked():
         raise HTTPException(503, "Evidence transfer capacity reached")
     artifact_id = uuid4()
