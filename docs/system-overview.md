@@ -753,7 +753,7 @@ Scan detail opens report URL in a new tab **without** attaching the JWT. Report 
 
 | Service | Image / build | Ports | Role |
 |---------|---------------|-------|------|
-| `postgres` | postgres:16-alpine | internal | Database |
+| `postgres` | pgvector/pgvector:pg16 | internal | Database |
 | `redis` | redis:7-alpine | internal | Queue + Pub/Sub |
 | `qdrant` | qdrant/qdrant:v1.12.1 | internal | Vector store (unused unless enabled) |
 | `migrate` | api.Dockerfile | — | `alembic upgrade head` |
