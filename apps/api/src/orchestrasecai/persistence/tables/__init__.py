@@ -34,6 +34,7 @@ from orchestrasecai.persistence.tables.grc_artifact import (
     GrcArtifactEmbedding,
     GrcArtifactUploadIntent,
 )
+from orchestrasecai.persistence.tables.grc_proposal import GrcProposal
 from orchestrasecai.persistence.tables.vulnerability_imports import (
     ImportedFinding,
     ImportedFindingObservation,
@@ -62,6 +63,7 @@ __all__ = [
     "GrcEvidenceRevision",
     "GrcFramework",
     "GrcFrameworkVersion",
+    "GrcProposal",
     "GrcRemediation",
     "GrcReview",
     "ImportedFinding",
