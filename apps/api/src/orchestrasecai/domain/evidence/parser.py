@@ -1,0 +1,194 @@
+"""Bounded extraction of plain text from supported evidence documents."""
+
+import csv
+import json
+import re
+import stat
+from collections.abc import Iterator
+from pathlib import Path, PurePosixPath
+from zipfile import ZipFile
+
+from defusedxml.ElementTree import fromstring
+from pypdf import PdfReader
+from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject, NameObject
+
+MEDIA_TYPES = {
+    ".pdf": "application/pdf",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+    ".json": "application/json",
+}
+MAX_TEXT = 600_000
+MAX_ROWS = 25_000
+MAX_PAGES = 250
+MAX_ARCHIVE_SIZE = 60 * 1024 * 1024
+MAX_ENTRY_SIZE = 8 * 1024 * 1024
+MAX_CHUNK = 2_000
+WORD_NAMESPACE = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+ACTIVE_PDF = {
+    "/AA",
+    "/AcroForm",
+    "/EmbeddedFile",
+    "/EmbeddedFiles",
+    "/FileAttachment",
+    "/GoToR",
+    "/ImportData",
+    "/JavaScript",
+    "/JS",
+    "/Launch",
+    "/Movie",
+    "/OpenAction",
+    "/Rendition",
+    "/RichMedia",
+    "/Sound",
+    "/SubmitForm",
+    "/URI",
+    "/XFA",
+    "/3D",
+}
+CLEAN_NAME = re.compile(r"[^\x00-\x1f\x7f/\\]{1,180}")
+
+
+class RejectedDocument(ValueError):
+    """The artifact does not meet the safe processing policy."""
+
+
+def kind_for_filename(filename: str) -> str:
+    suffix = PurePosixPath(filename).suffix.lower()
+    if not CLEAN_NAME.fullmatch(filename) or suffix not in MEDIA_TYPES:
+        raise RejectedDocument("Supply a supported filename without directory components")
+    return suffix
+
+
+def verify_signature(kind: str, header: bytes) -> None:
+    if kind == ".pdf" and not header.startswith(b"%PDF-"):
+        raise RejectedDocument("Invalid PDF signature")
+    if kind == ".docx" and not header.startswith(b"PK\x03\x04"):
+        raise RejectedDocument("Invalid DOCX signature")
+    if kind in {".txt", ".csv", ".json"} and b"\x00" in header:
+        raise RejectedDocument("Plain evidence must be UTF-8 text")
+
+
+def _pdf_file(path: Path) -> Iterator[tuple[int | None, str | None, str]]:
+    with path.open("rb") as stream:
+        reader = PdfReader(stream, strict=True)
+        if reader.is_encrypted:
+            raise RejectedDocument("Encrypted PDF")
+        references = set(reader.xref_objStm)
+        references.update(identifier for table in reader.xref.values() for identifier in table)
+        if len(references) > 30_000 or len(reader.pages) > MAX_PAGES:
+            raise RejectedDocument("PDF exceeds object or page limits")
+
+        stack = [reader.trailer]
+        visited = set()
+        nodes = 0
+        while stack:
+            item = stack.pop()
+            nodes += 1
+            if nodes > 150_000:
+                raise RejectedDocument("PDF exceeds structure limits")
+            if isinstance(item, IndirectObject):
+                if (item.idnum, item.generation) not in visited:
+                    visited.add((item.idnum, item.generation))
+                    stack.append(item.get_object())
+            elif isinstance(item, DictionaryObject):
+                if ACTIVE_PDF.intersection(item):
+                    raise RejectedDocument("PDF contains active content")
+                stack.extend(item.values())
+            elif isinstance(item, ArrayObject):
+                stack.extend(item)
+            elif isinstance(item, NameObject) and item in ACTIVE_PDF:
+                raise RejectedDocument("PDF contains active content")
+
+        for number, page in enumerate(reader.pages, 1):
+            yield number, None, page.extract_text()
+
+
+def _docx_file(path: Path) -> Iterator[tuple[int | None, str | None, str]]:
+    with ZipFile(path) as archive:
+        entries = archive.infolist()
+        if len(entries) > 1_000 or sum(item.file_size for item in entries) > MAX_ARCHIVE_SIZE:
+            raise RejectedDocument("DOCX exceeds archive limits")
+        names = {item.filename for item in entries}
+        if len(names) != len(entries) or "word/document.xml" not in names:
+            raise RejectedDocument("Invalid DOCX part inventory")
+        for item in entries:
+            location = PurePosixPath(item.filename)
+            lower = item.filename.lower()
+            if (
+                location.is_absolute()
+                or ".." in location.parts
+                or "\\" in item.filename
+                or stat.S_ISLNK(item.external_attr >> 16)
+                or item.flag_bits & 1
+                or item.file_size > MAX_ENTRY_SIZE
+                or item.file_size > 200 * max(item.compress_size, 1)
+                or any(
+                    word in lower for word in ("vbaproject", "activex", "embeddings/", "oleobject")
+                )
+            ):
+                raise RejectedDocument("DOCX contains disallowed or oversized archive parts")
+            if lower.endswith(".rels"):
+                root = fromstring(archive.read(item))
+                if any(
+                    relation.attrib.get("TargetMode", "").lower() == "external" for relation in root
+                ):
+                    raise RejectedDocument("DOCX contains an external relationship")
+
+        document = fromstring(archive.read("word/document.xml"))
+    for element in document.iter():
+        if element.tag in {
+            WORD_NAMESPACE + name for name in ("object", "altChunk", "control", "instrText")
+        }:
+            raise RejectedDocument("DOCX contains embedded or active content")
+    for position, paragraph in enumerate(document.iter(WORD_NAMESPACE + "p"), 1):
+        text = " ".join(node.text or "" for node in paragraph.iter(WORD_NAMESPACE + "t"))
+        yield None, f"paragraph {position}", text
+
+
+def _text_file(path: Path, kind: str) -> Iterator[tuple[int | None, str | None, str]]:
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        if kind == ".json":
+            raw = source.read(MAX_TEXT + 1)
+            if len(raw) > MAX_TEXT:
+                raise RejectedDocument("JSON exceeds text limit")
+            json.loads(raw)
+            yield None, "JSON", raw
+        elif kind == ".csv":
+            for number, row in enumerate(csv.reader(source, strict=True), 1):
+                if number > MAX_ROWS or len(row) > 200:
+                    raise RejectedDocument("CSV exceeds row or column limits")
+                yield None, f"row {number}", " | ".join(row)
+        else:
+            raw = source.read(MAX_TEXT + 1)
+            if len(raw) > MAX_TEXT:
+                raise RejectedDocument("Text exceeds extraction limit")
+            yield None, None, raw
+
+
+def extract(path: Path, kind: str) -> list[dict]:
+    if kind == ".pdf":
+        pages = _pdf_file(path)
+    elif kind == ".docx":
+        pages = _docx_file(path)
+    else:
+        pages = _text_file(path, kind)
+    chunks = []
+    total = 0
+    for page, section, text in pages:
+        total += len(text)
+        if total > MAX_TEXT or "\x00" in text:
+            raise RejectedDocument("Document exceeds text constraints")
+        if any(ord(ch) < 32 and ch not in "\t\n\r" for ch in text):
+            raise RejectedDocument("Document contains invalid text characters")
+        text = text.strip()
+        for offset in range(0, len(text), MAX_CHUNK):
+            chunks.append(
+                {"page": page, "section": section, "text": text[offset : offset + MAX_CHUNK]}
+            )
+        if len(chunks) > 3_000:
+            raise RejectedDocument("Document exceeds chunk limit")
+    if not chunks:
+        raise RejectedDocument("Document has no extractable text")
+    return chunks
