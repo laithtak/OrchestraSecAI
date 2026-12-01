@@ -119,6 +119,7 @@ class GrcArtifactEmbedding(Base):
                 "grc_artifact_chunks.ordinal",
             ],
             name="fk_grc_embedding_chunk_scope",
+            ondelete="CASCADE",
         ),
         CheckConstraint("model_id <> ''", name="ck_grc_embedding_model"),
         Index(

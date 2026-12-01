@@ -6,4 +6,6 @@ Artifact extraction stores tenant-scoped text chunks. The `008_grc_artifact_vect
 
 `search_artifacts` accepts an optional query vector plus matching `model_id` for internal callers. Its query joins model-specific vectors to ready chunks, applies tenant, assessment, and current unexpired revision predicates, then ranks lexical and semantic matches. Results retain artifact ID, revision ID, SHA-256, page, section, and text for citations. Without a vector, the existing lexical path remains available.
 
+The embedding foreign key cascades when a retained artifact's text chunks are purged. This keeps the retention worker from leaving orphan vectors.
+
 The deterministic one-hot vectors in the integration test are synthetic fixtures. They prove vector storage, retrieval, tenant boundaries, model isolation, and revision invalidation; they make no claim about semantic quality. A production embedding model needs separate quality and adversarial evaluation before activation.
