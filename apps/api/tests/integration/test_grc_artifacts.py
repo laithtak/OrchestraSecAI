@@ -8,10 +8,11 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.exc import DBAPIError
 
+from orchestrasecai.api.services.grc_artifacts import persist_chunk_embeddings, search_artifacts
 from orchestrasecai.api.v1 import grc_artifacts
 from orchestrasecai.config import get_settings
 from orchestrasecai.domain.evidence.parser import RejectedDocument
-from orchestrasecai.persistence.tables.grc import GrcEvidence, GrcEvidenceRevision
+from orchestrasecai.persistence.tables.grc import GrcAssessment, GrcEvidence, GrcEvidenceRevision
 from orchestrasecai.persistence.tables.grc_artifact import (
     GrcArtifact,
     GrcArtifactChunk,
@@ -110,6 +111,40 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
     )
     assert search.status_code == 200, search.text
     assert search.json()[0]["sha256"] == artifact["sha256"]
+    vector = [1.0] + [0.0] * 383  # deterministic synthetic vector; no provider or external data
+    async with db_factory() as db:
+        assessment = await db.get(GrcAssessment, UUID(run.json()["id"]))
+        await persist_chunk_embeddings(
+            db, assessment, UUID(artifact["id"]), "synthetic-v1", [(0, vector)]
+        )
+        await db.commit()
+    async with db_factory() as db:
+        assessment = await db.get(GrcAssessment, UUID(run.json()["id"]))
+        semantic = await search_artifacts(
+            db, assessment, "unmatched", query_embedding=vector, model_id="synthetic-v1"
+        )
+        assert [hit["artifact_id"] for hit in semantic] == [UUID(artifact["id"])]
+        assert (
+            await search_artifacts(
+                db, assessment, "unmatched", query_embedding=vector, model_id="another-model"
+            )
+            == []
+        )
+        foreign = GrcAssessment(id=assessment.id, org_id=tenant_b.org_id)
+        assert (
+            await search_artifacts(
+                db, foreign, "unmatched", query_embedding=vector, model_id="synthetic-v1"
+            )
+            == []
+        )
+        with pytest.raises(ValueError, match="tenant-owned"):
+            await persist_chunk_embeddings(
+                db, foreign, UUID(artifact["id"]), "synthetic-v2", [(0, vector)]
+            )
+        with pytest.raises(ValueError, match="384 dimensions"):
+            await search_artifacts(
+                db, assessment, "unmatched", query_embedding=[1.0], model_id="synthetic-v1"
+            )
     assert (
         await client.get(f"{path}/artifact-search?q=access", headers=outsider)
     ).status_code == 404
@@ -141,6 +176,14 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
     ).status_code == 409
     assert (await client.get(f"{path}/readiness", headers=author)).json()["validated"] == 0
     assert (await client.get(f"{path}/artifact-search?q=access", headers=author)).json() == []
+    async with db_factory() as db:
+        assessment = await db.get(GrcAssessment, UUID(run.json()["id"]))
+        assert (
+            await search_artifacts(
+                db, assessment, "unmatched", query_embedding=vector, model_id="synthetic-v1"
+            )
+            == []
+        )
     invalid = await client.post(
         upload_path, headers=author, params={"filename": "not-a.pdf"}, content=b"bad"
     )
