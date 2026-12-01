@@ -149,7 +149,7 @@ function ArtifactItem({
   const [showPreview, setShowPreview] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const ready = artifact.status === "ready";
+  const ready = artifact.status === "ready" && current;
   const date = new Date(artifact.created_at).toLocaleString(locale);
   const size = new Intl.NumberFormat(locale, { style: "unit", unit: "byte" }).format(artifact.size_bytes);
 
