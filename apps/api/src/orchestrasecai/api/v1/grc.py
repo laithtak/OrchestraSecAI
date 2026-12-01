@@ -4,7 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -109,8 +109,12 @@ async def commit_response[T](db: AsyncSession, response: T) -> T:
     return response
 
 
+def visible_framework(org_id: UUID):
+    return or_(GrcFramework.org_id.is_(None), GrcFramework.org_id == org_id)
+
+
 async def published_version(
-    db: AsyncSession, version_id: UUID
+    db: AsyncSession, version_id: UUID, org_id: UUID
 ) -> tuple[GrcFrameworkVersion, GrcFramework]:
     row = (
         await db.execute(
@@ -118,6 +122,7 @@ async def published_version(
             .join(GrcFramework, GrcFramework.id == GrcFrameworkVersion.framework_id)
             .where(
                 GrcFrameworkVersion.id == version_id,
+                visible_framework(org_id),
                 GrcFrameworkVersion.published_at.is_not(None),
             )
         )
@@ -143,7 +148,8 @@ async def frameworks(db: DB, user: FrameworkReader, page: Paging) -> Page[Framew
         .exists()
     )
     rows, total = await page.query(
-        db, select(GrcFramework).where(published).order_by(GrcFramework.key)
+        db, select(GrcFramework).where(published, visible_framework(user.org_id))
+        .order_by(GrcFramework.key, GrcFramework.id)
     )
     return page.out([FrameworkOut.model_validate(record) for record in rows.scalars()], total)
 
@@ -155,7 +161,9 @@ async def framework_versions(
     rows, total = await page.query(
         db,
         select(GrcFrameworkVersion)
+        .join(GrcFramework, GrcFrameworkVersion.framework_id == GrcFramework.id)
         .where(
+            visible_framework(user.org_id),
             GrcFrameworkVersion.framework_id == framework_id,
             GrcFrameworkVersion.published_at.is_not(None),
         )
@@ -170,7 +178,7 @@ async def framework_versions(
 async def framework_controls(
     version_id: UUID, db: DB, user: FrameworkReader, page: Paging
 ) -> Page[ControlOut]:
-    await published_version(db, version_id)
+    await published_version(db, version_id, user.org_id)
     rows, total = await page.query(
         db, select(GrcControl).where(GrcControl.version_id == version_id).order_by(GrcControl.code)
     )
@@ -187,7 +195,7 @@ async def assessments(db: DB, user: AssessmentReader, page: Paging) -> Page[Asse
 
 @router.post("/assessments", status_code=201)
 async def create_assessment(body: AssessmentIn, db: DB, user: AssessmentCreator) -> AssessmentOut:
-    version, framework = await published_version(db, body.version_id)
+    version, framework = await published_version(db, body.version_id, user.org_id)
     assessment = GrcAssessment(
         org_id=user.org_id, version_id=version.id, title=body.title, created_by=user.id
     )

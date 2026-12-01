@@ -1,6 +1,6 @@
-# GRC Platform Alpha product requirements
+# OrchestraSecAI product requirements
 
-The Alpha assignment defines the requirements marked **Required**. The original complete PRD was unavailable in the inspected repository history. The GCC pilot roadmap supplies the context for items marked **Provisional**. The acceptance checks for each requirement live in the [requirements traceability matrix](requirements-traceability.md). [GCC pilot roadmap](https://github.com/laithtak/OrchestraSecAI/blob/chore/aegentra-claude-autonomy/docs/product/roadmap.md)
+The Alpha and Beta assignments define the requirements in their respective **Approved requirements** sections. The original complete PRD was unavailable in the inspected repository history. The GCC pilot roadmap supplies the context for items marked **Provisional**. The acceptance checks for each requirement live in the [requirements traceability matrix](requirements-traceability.md). [GCC pilot roadmap](https://github.com/laithtak/OrchestraSecAI/blob/chore/aegentra-claude-autonomy/docs/product/roadmap.md)
 
 ## Product outcome
 
@@ -13,7 +13,7 @@ A Saudi or GCC organization can assess its controls against a pinned framework v
 | Organization compliance reader | View readiness, coverage, gap details and remediation from stored records. Review history requires the audit permission. |
 | Infrastructure operator | Operate the stack. Organization-level approval authority follows an explicit business grant. |
 
-## Required
+## Alpha approved requirements
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
@@ -32,15 +32,40 @@ A Saudi or GCC organization can assess its controls against a pinned framework v
 
 The Alpha does not include real infrastructure assessments, autonomous penetration testing, unrestricted security agents, or changes to production infrastructure. Main-branch integration requires explicit approval.
 
+## Beta approved requirements
+
+The commercial MVP combines GRC and vulnerability intelligence in the existing application. Saudi Arabia and the GCC are the initial markets. The operating model remains a solo founder, SaaS and customer-managed private deployments, and an infrastructure budget under USD 500 per month. English and Arabic interfaces, including RTL, and both open-weight and enterprise API models are product requirements. SOC, anomaly detection, authorized assessments and controlled response remain future product areas.
+
+| ID | Requirement | Acceptance |
+| --- | --- | --- |
+| BETA-01 | Integrate and release the Alpha foundation. | Review the latest diffs and hosted CI for PRs #9, #3, #8, #11, #10 and #12. Preserve the specified dependency order, reconcile both Alembic branches before combining them, verify fresh and both sequential upgrades converge, and record combined API and browser evidence for a reproducible v0.2.0-alpha release. |
+| BETA-02 | Ingest, version and serve evidence artifacts securely. | Release with PDF, DOCX, TXT, CSV and JSON support. Configure upload bounds initially at 50 MB, enforce tenant-scoped S3-compatible storage, calculate SHA-256 on the server, quarantine uploads pending type and malware checks, and bound parsing. Authorization covers authorized downloads and previews. Classification, provenance, retention, freshness, expiry and supersession remain auditable. Document storage, consistency, backup, recovery and deletion. |
+| BETA-03 | Publish immutable, referenced regulatory framework versions. | Capture source hash, publisher, jurisdiction, framework edition and date. Version hierarchical control identifiers, applicability rules, evidence requirements and page or section references. Require human publication review and support version comparison. Use synthetic content until real content and rights are verified. |
+| BETA-04 | Index and retrieve document evidence with end-to-end lineage. | Preserve source structure and page-aware chunks. Extract tables and OCR where supported, classify documents, detect language, and support reprocessing and failure recovery. Combine PostgreSQL full-text and pgvector retrieval through a provider-independent embedding interface with tenant, revision, framework and control filtering. Each citation traces to artifact identity, revision, location and integrity hash. |
+| BETA-05 | Provide per-organization model and inference governance. | Select a model by use case across OpenAI-compatible, Anthropic, Ollama, vLLM and mock adapters with extensibility for later providers. Validate structured output, record model and prompt versions, measure token/cost usage, bound execution, enforce budget and classification, and restrict outbound destinations. A private-only policy prohibits external requests and fallback. Credentials stay in server-side secret management. |
+| BETA-06 | Produce bounded, cited AI proposals for GRC. | Use constrained LangGraph tools to interpret controls, classify and map evidence, assess sufficiency, propose status, identify risk and draft remediation and reports. Persist durable job states with audit, cancellation and execution budgets. Include framework and control identifiers, edition, evidence, citations, rationale, missing and contradictory evidence signals, uncertainty, model and prompt versions, and time. Independent human review and deterministic readiness remain authoritative. |
+| BETA-07 | Deliver the AI and document workflow in the bilingual web workspace. | Exercise upload, processing status, preview, control exploration, mapped evidence and citation inspection, proposal correction and human review, gap/remediation views, model settings and actual usage from live APIs. Label synthetic context and proposals, and verify Arabic RTL. |
+| BETA-08 | Establish repeatable retrieval, inference and security evaluation. | Report per-model results for labeled retrieval, mapping, citation and assessment cases, unsupported claims, abstention, schema validity, both languages, latency and cost. Separately exercise document safety, malicious instructions in content, tenant isolation, unauthorized tool attempts, private-only policy and stale evidence invalidation. |
+| BETA-09 | Integrate vulnerability intelligence into remediation workflows. | Surface tenant-owned deduplicated findings, linked assets, provenance/freshness, CVSS and EPSS where available, CISA KEV membership, business criticality and remediation. Allow read-only candidate associations with GRC gaps. An association requires evidence and authorized review to become a regulatory conclusion. |
+| BETA-10 | Demonstrate the combined user workflow with repeatable checks. | Authenticate separate actors, upload and process evidence, retrieve and approve cited proposals, calculate readiness, import and enrich findings using fixtures, associate a candidate gap and draft remediation, supersede evidence, and exercise cross-tenant isolation throughout. Run migrations, Ruff, API tests, web lint/typecheck/build and browser tests. Evaluate a supported local model and a commercial provider where hardware and credentials exist. |
+
+## Beta engineering defaults
+
+- The delivery sequence is Alpha integration and stabilization, followed by document, regulatory and AI workstreams that share explicit data contracts. Beta changes go through new reviewable pull requests. Merge approval for the named Alpha pull requests applies only to those changes.
+- Use synthetic regulatory documents and evidence fixtures for evaluation. NCA ECC-2:2024 is the intended first regulatory edition pending verification and qualified review.
+- The initial upload size is configurable with a 50 MB starting limit. The Alpha evidence lifetime of 90 days is a provisional default that must become configurable. Retention and evidence freshness are separate settings.
+- Use current services wherever feasible and introduce storage or processing dependencies only to meet the approved document requirements. Model compatibility, qualification and observed cost are distinct.
+
 ## Provisional requirements and open product decisions
 
 | Area | Roadmap context | Decision needed |
 | --- | --- | --- |
 | Regulatory content | Start with Saudi and GCC compliance workflows, with regulatory framework provenance and content permissions. | Choose the first approved framework editions, authorized source text and interpretation owner. |
-| Evidence | The roadmap proposes safe upload or import, hashes, provenance and review. | Confirm permitted file types and sizes, retention, storage and data residency before enabling uploads. |
+| Evidence | The roadmap proposes safe upload or import, hashes, provenance and review. | The Beta assignment defines initial file types and the adjustable 50 MB limit. Confirm permitted classifications, residency, storage region and operational retention before enabling uploads in real environments. |
 | Evidence freshness | The Alpha must handle expiry and supersession. | Confirm production default age limits, framework-specific overrides, the policy owner and recovery behavior for anomalous source dates. |
 | Business approval | Approval authority is separate from infrastructure administration. | Confirm production assignment, delegation and revocation policy, separation of duties and any reviewer quorum. |
 | Historical reporting | Historical assessments must preserve framework identities and review provenance. | Confirm requirements for as-of scoring, signed reports, evidence exports and regulatory retention. |
-| AI and connectors | The roadmap proposes cited, advisory-only mapping and read-only evidence connectors. | Define consent, data routing, quality gates and which integrations enter a later milestone. |
+| AI and connectors | The roadmap proposes cited, advisory-only mapping and read-only evidence connectors. | Define consent, approved destinations by data classification, independent quality gates and the licensed evaluation corpus. |
 | Risk and executive views | The roadmap proposes risk treatment, leadership reporting and export. Remediation is required for Alpha. | Confirm risk appetite, workflow and reporting format for the broader pilot. |
+| AI economics | Beta requires model budgets and token/cost accounting. | Decide tenant defaults, currency, contract pricing, cost attribution and minimum production model qualification. |
 | Deployment and language | The initial markets are Saudi Arabia and the GCC, with SaaS and customer-managed delivery. | Confirm exact hosting regions, residency and backup objectives, accessibility targets, and Arabic terminology review. |

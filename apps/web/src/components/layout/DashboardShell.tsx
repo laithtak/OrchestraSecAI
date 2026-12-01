@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 const nav = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/grc", label: "GRC" },
+  { href: "/vulnerabilities", label: "Vulnerabilities" },
   { href: "/targets", label: "Targets" },
   { href: "/scans", label: "Scans" },
 ];

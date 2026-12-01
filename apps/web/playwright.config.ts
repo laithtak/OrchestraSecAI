@@ -13,6 +13,11 @@ if (
 
 export default defineConfig({
   testDir: "./e2e",
+  projects: [
+    { name: "grc-alpha", testMatch: "grc.spec.ts" },
+    { name: "grc-artifacts", testMatch: "grc-artifacts.spec.ts" },
+    { name: "grc-ai", testMatch: "grc-ai.spec.ts" },
+  ],
   timeout: 120_000,
   expect: { timeout: 15_000 },
   use: {

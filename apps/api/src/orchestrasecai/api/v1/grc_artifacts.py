@@ -1,7 +1,7 @@
 """Authorized evidence upload, quarantine status, download, and retrieval."""
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from tempfile import SpooledTemporaryFile
 from typing import Annotated, BinaryIO, Literal
@@ -40,13 +40,17 @@ from orchestrasecai.domain.evidence.parser import (
 from orchestrasecai.domain.evidence.storage import artifact_store
 from orchestrasecai.persistence.tables.core import UserRole
 from orchestrasecai.persistence.tables.grc import GrcAssessment, GrcEvidenceRevision
-from orchestrasecai.persistence.tables.grc_artifact import GrcArtifact, GrcArtifactChunk
+from orchestrasecai.persistence.tables.grc_artifact import (
+    GrcArtifact,
+    GrcArtifactChunk,
+    GrcArtifactUploadIntent,
+)
 from orchestrasecai.security.grc_permissions import ASSESSMENTS_READ, EVIDENCE_WRITE
 from orchestrasecai.security.rbac import require_permission
 
 router = APIRouter(prefix="/grc/assessments/{assessment_id}", tags=["grc artifacts"])
 Classification = Literal["internal", "confidential", "restricted"]
-ArtifactStatus = Literal["quarantined", "processing", "ready", "rejected", "failed"]
+ArtifactStatus = Literal["quarantined", "processing", "ready", "rejected", "failed", "purging", "purged"]
 _transfer_slots = asyncio.Semaphore(4)
 PREVIEW_LENGTH = 16_000
 
@@ -61,7 +65,10 @@ class ArtifactOut(Record):
     sha256: str
     classification: Classification
     status: ArtifactStatus
+    attempts: int
     created_at: datetime
+    purge_after: datetime
+    purged_at: datetime | None
 
 
 class PreviewOut(Record):
@@ -77,6 +84,9 @@ class SearchResult(Record):
     page: int | None
     section: str | None
     text: str
+    language: Literal["en", "ar", "unknown"]
+    language_confidence: float
+    table_cells: list[str] | None
 
 
 async def _receive(request: Request, stream: BinaryIO, kind: str) -> tuple[int, str]:
@@ -135,6 +145,18 @@ async def upload_artifact(
     async with _transfer_slots:
         with SpooledTemporaryFile(max_size=1024 * 1024) as stream:
             size, checksum = await _receive(request, stream, kind)
+            # Persist a cleanup intent before object PUT. A failed or ambiguous
+            # artifact commit leaves this row for the janitor to reconcile.
+            actor = await get_current_user(request, db)
+            require_permission(UserRole(actor.role), EVIDENCE_WRITE)
+            if actor.org_id != user.org_id:
+                raise HTTPException(404, "Assessment not found")
+            context = await load_assessment(db, actor.org_id, assessment_id)
+            await find_evidence(db, context.assessment, evidence_id)
+            db.add(GrcArtifactUploadIntent(
+                id=artifact_id, org_id=actor.org_id, assessment_id=assessment_id
+            ))
+            await db.commit()
             try:
                 await to_thread.run_sync(_store, key, stream, size)
             except Exception:  # noqa: BLE001 - store diagnostics can contain private endpoint data
@@ -144,6 +166,18 @@ async def upload_artifact(
     require_permission(UserRole(actor.role), EVIDENCE_WRITE)
     if actor.org_id != user.org_id:
         raise HTTPException(404, "Assessment not found")
+    intent = await db.scalar(
+        select(GrcArtifactUploadIntent)
+        .where(
+            GrcArtifactUploadIntent.id == artifact_id,
+            GrcArtifactUploadIntent.org_id == actor.org_id,
+            GrcArtifactUploadIntent.assessment_id == assessment_id,
+            GrcArtifactUploadIntent.lease_token.is_(None),
+        )
+        .with_for_update()
+    )
+    if intent is None:
+        raise HTTPException(503, "Evidence upload reconciliation is in progress")
     context = await load_assessment(db, actor.org_id, assessment_id, write=True)
     evidence = await find_evidence(db, context.assessment, evidence_id)
     latest = await db.scalar(
@@ -169,8 +203,13 @@ async def upload_artifact(
         classification=classification,
         status="quarantined",
         attempts=0,
+        purge_after=max(
+            revision.expires_at,
+            datetime.now(UTC) + timedelta(days=settings.grc_artifact_retention_days),
+        ),
     )
     db.add(artifact)
+    await db.delete(intent)
     await db.flush()
     out = ArtifactOut.model_validate(artifact)
     await log_audit(
