@@ -3,6 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     Computed,
@@ -83,6 +84,13 @@ class GrcArtifactChunk(Base):
         ),
         Index("ix_grc_artifact_chunk_search", "search", postgresql_using="gin"),
         Index("ix_grc_artifact_chunk_scope", "org_id", "assessment_id"),
+        UniqueConstraint(
+            "org_id",
+            "assessment_id",
+            "artifact_id",
+            "ordinal",
+            name="uq_grc_artifact_chunk_tenant_scope",
+        ),
     )
 
     org_id: Mapped[UUID]
@@ -95,3 +103,38 @@ class GrcArtifactChunk(Base):
     search: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True)
     )
+
+
+class GrcArtifactEmbedding(Base):
+    """Optional vector representation of a reviewed artifact chunk."""
+
+    __tablename__ = "grc_artifact_embeddings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id", "assessment_id", "artifact_id", "ordinal"],
+            [
+                "grc_artifact_chunks.org_id",
+                "grc_artifact_chunks.assessment_id",
+                "grc_artifact_chunks.artifact_id",
+                "grc_artifact_chunks.ordinal",
+            ],
+            name="fk_grc_embedding_chunk_scope",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("model_id <> ''", name="ck_grc_embedding_model"),
+        Index(
+            "ix_grc_embedding_cosine",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        Index("ix_grc_embedding_scope", "org_id", "assessment_id", "model_id"),
+    )
+
+    artifact_id: Mapped[UUID] = mapped_column(primary_key=True)
+    ordinal: Mapped[int] = mapped_column(primary_key=True)
+    model_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    org_id: Mapped[UUID]
+    assessment_id: Mapped[UUID]
+    embedding: Mapped[list[float]] = mapped_column(Vector(384))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
