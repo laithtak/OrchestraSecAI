@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AiSettings } from "@/components/grc/ai-settings";
 import { AssessmentList } from "@/components/grc/assessment-list";
 import { AssessmentWorkspace } from "@/components/grc/assessment-workspace";
 import { FrameworkLibrary } from "@/components/grc/framework-library";
@@ -18,7 +19,7 @@ export default function GrcPage() {
   const router = useRouter();
   const [locale, setLocale] = useState<GrcLocale>("en");
   const [signedIn, setSignedIn] = useState(false);
-  const [userId, setUserId] = useState("");
+  const [user, setUser] = useState<{ id: string; role: string } | null>(null);
   const [sessionError, setSessionError] = useState<unknown>(null);
   const [assessmentId, setAssessmentId] = useState("");
   const [listRevision, setListRevision] = useState(0);
@@ -31,8 +32,8 @@ export default function GrcPage() {
     }
     setSignedIn(true);
     let active = true;
-    api<{ user: { id: string } }>("/me").then(
-      (data) => { if (active) setUserId(data.user.id); },
+    api<{ user: { id: string; role: string } }>("/me").then(
+      (data) => { if (active) setUser(data.user); },
       (error: unknown) => { if (active) setSessionError(error); },
     );
     return () => { active = false; };
@@ -65,9 +66,10 @@ export default function GrcPage() {
         </div>
         {sessionError ? <Notice error>{grcError(sessionError, text)}</Notice> : null}
         {query.error ? <Notice error>{grcError(query.error, text)}</Notice> : null}
-        {((!userId && !sessionError) || query.loading) && <Notice>{text.loading}</Notice>}
+        {((!user && !sessionError) || query.loading) && <Notice>{text.loading}</Notice>}
         {query.data && !canReadFrameworks && !canReadAssessments && <Notice>{text.accessDenied}</Notice>}
-        {userId && (canReadFrameworks || canReadAssessments) && (
+        {user?.role === "owner" && <AiSettings locale={locale} text={text} />}
+        {user && (canReadFrameworks || canReadAssessments) && (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,2fr)]">
             <aside className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
               {canReadFrameworks && (
@@ -81,7 +83,7 @@ export default function GrcPage() {
             </aside>
             {canReadAssessments && (assessmentId ? (
               <AssessmentWorkspace key={assessmentId} assessmentId={assessmentId}
-                userId={userId} permissions={permissions} locale={locale} text={text} />
+                userId={user.id} permissions={permissions} locale={locale} text={text} />
             ) : <Notice>{text.chooseAssessment}</Notice>)}
           </div>
         )}
