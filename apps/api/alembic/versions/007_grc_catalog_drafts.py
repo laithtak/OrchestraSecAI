@@ -1,7 +1,7 @@
 """Keep synthetic catalog drafts and publication approvals append-only.
 
-Revision ID: 005_grc_catalog_drafts
-Revises: 004_grc_alpha
+Revision ID: 007_grc_catalog_drafts
+Revises: 006_grc_advisory_merge
 """
 
 import sqlalchemy as sa
@@ -9,8 +9,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from alembic import op
 
-revision = "005_grc_catalog_drafts"
-down_revision = "004_grc_alpha"
+revision = "007_grc_catalog_drafts"
+down_revision = "006_grc_advisory_merge"
 branch_labels = None
 depends_on = None
 
