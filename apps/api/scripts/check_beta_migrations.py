@@ -38,7 +38,7 @@ def schema_signature(url: str) -> tuple[tuple, tuple, tuple]:
             ORDER BY tablename, indexname
         """)).all())
         heads = tuple(connection.execute(text("SELECT version_num FROM alembic_version")).scalars())
-        if heads != ("009_grc_beta_integration",):
+        if heads != ("010_vulnerability_triage",):
             raise RuntimeError(f"Unexpected migration heads: {heads}")
     engine.dispose()
     return columns, constraints, indexes
