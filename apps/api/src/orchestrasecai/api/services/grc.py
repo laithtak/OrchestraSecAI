@@ -19,6 +19,7 @@ from orchestrasecai.api.grc_schemas import (
     ReadinessOut,
     ReviewOut,
 )
+from orchestrasecai.config import get_settings
 from orchestrasecai.domain.grc import ControlAssessment, ControlStatus
 from orchestrasecai.domain.grc_frameworks import (
     FrameworkAssessment,
@@ -37,8 +38,7 @@ from orchestrasecai.persistence.tables.grc import (
     GrcFrameworkVersion,
     GrcReview,
 )
-
-EVIDENCE_VALIDITY = timedelta(days=90)
+from orchestrasecai.persistence.tables.grc_artifact import GrcArtifact
 
 
 @dataclass(frozen=True)
@@ -131,7 +131,17 @@ async def current_revision_ids(
     db: AsyncSession, assessment: GrcAssessment, now: datetime
 ) -> set[UUID]:
     current = latest_evidence(assessment).with_only_columns(GrcEvidenceRevision.id)
-    return set(await db.scalars(current.where(GrcEvidenceRevision.expires_at > now)))
+    unavailable = (
+        select(GrcArtifact.id)
+        .where(
+            GrcArtifact.org_id == assessment.org_id,
+            GrcArtifact.assessment_id == assessment.id,
+            GrcArtifact.evidence_revision_id == GrcEvidenceRevision.id,
+            GrcArtifact.status != "ready",
+        )
+        .exists()
+    )
+    return set(await db.scalars(current.where(GrcEvidenceRevision.expires_at > now, ~unavailable)))
 
 
 async def add_evidence_revision(
@@ -151,7 +161,7 @@ async def add_evidence_revision(
         description=data.description,
         created_by=actor,
         registered_at=now,
-        expires_at=now + EVIDENCE_VALIDITY,
+        expires_at=now + timedelta(days=get_settings().grc_evidence_validity_days),
     )
     db.add(record)
     await db.flush()

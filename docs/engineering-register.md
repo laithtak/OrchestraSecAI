@@ -4,15 +4,13 @@
 
 | Priority | Work | State and dependency |
 | --- | --- | --- |
-| P0 | [Stacked pull request CI](https://github.com/laithtak/OrchestraSecAI/pull/9) | Hosted API and web checks passed. The equivalent workflow is on PR #3 and inherited by PR #8 and PR #11. |
-| P0 | [GRC foundation](https://github.com/laithtak/OrchestraSecAI/pull/3) | Draft. Verified current main ancestry and hosted API/web checks. Awaiting integration approval. |
-| P0 | [Versioned framework inventories](https://github.com/laithtak/OrchestraSecAI/pull/8) | Draft. Hosted API/web checks passed on the stack. Retarget after PR #3 integrates. [Issue #4](https://github.com/laithtak/OrchestraSecAI/issues/4) |
-| P0 | [Tenant-scoped assessments and evidence review](https://github.com/laithtak/OrchestraSecAI/issues/5) | [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11) implements the database-backed workflow on PR #8. |
-| P0 | GRC API, UI and end-to-end verification | [PR #11](https://github.com/laithtak/OrchestraSecAI/pull/11) contains the REST API and web workspace. |
-| P0 | [Tenant-owned vulnerability report import](https://github.com/laithtak/OrchestraSecAI/issues/7) | [PR #10](https://github.com/laithtak/OrchestraSecAI/pull/10) passed local and hosted checks independently. Coordinate migration lineage before integrating both branches. |
-| P1 | [Vulnerability advisory provenance and freshness](https://github.com/laithtak/OrchestraSecAI/issues/6) | [PR #12](https://github.com/laithtak/OrchestraSecAI/pull/12) stacks on the import PR and includes opt-in refresh from fixed public publishers. |
-| Pilot | GCC framework content | Select a publisher and edition, verify usage rights, and confirm who approves interpretation. |
-| Later | SOC event intake, assessment authorization records and incident response cases | Require separate product scope, tenant checks, retention policy and operational approvals. |
+| Released Alpha | PRs #9, #3, #8, #11, #10 and #12 | Merged on main at e278a118. Hosted CI passed. The v0.2.0-alpha tag points to this commit. |
+| Beta P0 | Evidence artifact ingestion and bounded text processing | Draft PR #14 awaits hosted database verification and security review. |
+| Beta P0 | Evidence retention and object storage reconciliation | Define deletion ownership and handle orphaned objects after failed database writes. |
+| Beta P0 | Regulatory draft and publication workflow | Recovered locally with synthetic content scoped to its organization. |
+| Beta P0 | Model gateway, cited proposals, retrieval evaluation and GRC UI | Recovered locally and dependent on verified evidence contracts. |
+| Beta P1 | Vulnerability intelligence workspace and triage | Local work recovered and awaiting separate review. |
+| Later | SOC, anomaly detection, authorized assessment and response | Require explicit operational approval. |
 
 ## Architecture decisions
 
@@ -58,3 +56,8 @@ An isolated integration rehearsal reconciled the two router/model export conflic
 and applied a DDL-free migration merge point. Fresh, GRC-first and vulnerability
 import-first databases reached the same schema. All 285 API tests passed on the
 rehearsal branch. The published workstreams remain separate for review.
+
+
+## Integrated state on 2026-12-01
+
+Main e278a118ea45299669f5b5164407534f23978052 contains all six authorized Alpha PRs. Hosted CI passed on that commit at https://github.com/laithtak/OrchestraSecAI/actions/runs/46504720548. Independent rehearsals covered fresh, GRC-first, vulnerability-first and combined migration paths with one head and equivalent schemas. Main includes the import connection-release fix and advisory per-CVE projection fix. The v0.2.0-alpha tag was created at that commit. No production deployment was performed.

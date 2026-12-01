@@ -1,6 +1,7 @@
 from enum import Enum
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -76,6 +77,13 @@ class Settings(BaseSettings):
     qdrant_enabled: bool = False
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
+
+    grc_evidence_validity_days: int = Field(default=90, ge=1, le=3650)
+    grc_artifact_max_bytes: int = Field(default=50 * 1024 * 1024, ge=1024, le=100 * 1024 * 1024)
+    grc_artifact_bucket: str = ""
+    grc_artifact_s3_endpoint: str = ""
+    grc_artifact_s3_region: str = "us-east-1"
+    grc_artifact_clamd_socket: str = ""
 
     multi_tenant_enabled: bool = False
 
