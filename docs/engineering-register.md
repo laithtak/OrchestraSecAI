@@ -5,11 +5,13 @@
 | Priority | Work | State and dependency |
 | --- | --- | --- |
 | Released Alpha | PRs #9, #3, #8, #11, #10 and #12 | Merged on main at e278a118. Hosted CI passed. The v0.2.0-alpha tag points to this commit. |
-| Beta P0 | Evidence artifact ingestion and bounded text processing | Draft PR #14 awaits hosted database verification and security review. |
+| Beta P0 | Evidence artifact ingestion and bounded text processing | Draft [PR #14](https://github.com/laithtak/OrchestraSecAI/pull/14) passed hosted API/web CI. Retention and deployment-backed storage/scanner verification remain. |
 | Beta P0 | Evidence retention and object storage reconciliation | Define deletion ownership and handle orphaned objects after failed database writes. |
-| Beta P0 | Regulatory draft and publication workflow | Recovered locally with synthetic content scoped to its organization. |
-| Beta P0 | Model gateway, cited proposals, retrieval evaluation and GRC UI | Recovered locally and dependent on verified evidence contracts. |
-| Beta P1 | Vulnerability intelligence workspace and triage | Local work recovered and awaiting separate review. |
+| Beta P0 | Regulatory draft and publication workflow | Draft [PR #18](https://github.com/laithtak/OrchestraSecAI/pull/18) implements tenant-scoped synthetic catalog publication; hosted CI pending. Real content requires rights and review. |
+| Beta P0 | Model gateway and AI settings | Draft [PR #15](https://github.com/laithtak/OrchestraSecAI/pull/15) passed hosted CI. Draft [PR #20](https://github.com/laithtak/OrchestraSecAI/pull/20) adds the web settings workspace; hosted CI pending. |
+| Beta P0 | Cited proposals, pgvector and hybrid retrieval | Independent implementation in progress, following the artifact schema. |
+| Beta P0 | Evidence and retrieval frontend/evaluation | Draft [PR #17](https://github.com/laithtak/OrchestraSecAI/pull/17) adds the artifact UI and [PR #19](https://github.com/laithtak/OrchestraSecAI/pull/19) adds bilingual retrieval evaluation; hosted CI pending. |
+| Beta P1 | Vulnerability intelligence workspace and triage | Draft [PR #16](https://github.com/laithtak/OrchestraSecAI/pull/16) passed hosted API/web CI. Backend triage extension remains local. |
 | Later | SOC, anomaly detection, authorized assessment and response | Require explicit operational approval. |
 
 ## Beta dependencies
@@ -84,3 +86,10 @@ rehearsal branch. The published workstreams remain separate for review.
 ## Integrated state on 2026-12-01
 
 Main e278a118ea45299669f5b5164407534f23978052 contains all six authorized Alpha PRs. Hosted CI passed on that commit at https://github.com/laithtak/OrchestraSecAI/actions/runs/46504720548. Independent rehearsals covered fresh, GRC-first, vulnerability-first and combined migration paths with one head and equivalent schemas. Main includes the import connection-release fix and advisory per-CVE projection fix. The v0.2.0-alpha tag was created at that commit. No production deployment was performed.
+
+## Beta implementation and testing on 2026-12-01
+
+- Draft [PR #14](https://github.com/laithtak/OrchestraSecAI/pull/14) adds private evidence artifacts, fail-closed malware scanning, bounded extraction and current-revision retrieval. Hosted [API/web run 46600372785](https://github.com/laithtak/OrchestraSecAI/actions/runs/46600372785) passed on `a1b4628`, including migration upgrade and PostgreSQL tests. No live object store or scanner test ran.
+- Draft [PR #15](https://github.com/laithtak/OrchestraSecAI/pull/15) adds the model-agnostic policy gateway. Hosted [run 46600023395](https://github.com/laithtak/OrchestraSecAI/actions/runs/46600023395) passed on `86fca07`; 25 focused gateway unit tests passed locally. No external provider was called.
+- Draft [PR #16](https://github.com/laithtak/OrchestraSecAI/pull/16) adds the vulnerability import and advisory UI. Hosted [run 46600385563](https://github.com/laithtak/OrchestraSecAI/actions/runs/46600385563) passed on `dee6893`. A live browser import was not exercised.
+- Drafts [#17](https://github.com/laithtak/OrchestraSecAI/pull/17), [#18](https://github.com/laithtak/OrchestraSecAI/pull/18), [#19](https://github.com/laithtak/OrchestraSecAI/pull/19) and [#20](https://github.com/laithtak/OrchestraSecAI/pull/20) contain artifact UI, synthetic catalog governance, bilingual retrieval evaluation and AI settings UI respectively. Their hosted CI was pending when this checkpoint was written. Local lint/typecheck passed for #17 and #20; local Ruff and four metric unit tests passed for #19. Database-backed catalog and retrieval evaluation tests are deferred to hosted CI because the restored environment has no Docker socket.
