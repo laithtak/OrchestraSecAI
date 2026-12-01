@@ -113,6 +113,7 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
     assert search.json()[0]["sha256"] == artifact["sha256"]
     assert search.json()[0]["language"] == "unknown"
     assert search.json()[0]["language_confidence"] == 0.0
+    assert search.json()[0]["table_cells"] is None
     vector = [1.0] + [0.0] * 383  # deterministic synthetic vector; no provider or external data
     async with db_factory() as db:
         assessment = await db.get(GrcAssessment, UUID(run.json()["id"]))

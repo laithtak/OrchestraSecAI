@@ -1,6 +1,7 @@
 """Deployment-managed object storage, malware scanning, and isolated extraction."""
 
 import json
+import os
 import socket
 import struct
 import subprocess
@@ -99,6 +100,7 @@ def malware_scan(data: bytes) -> None:
 
 
 def parse_document(data: bytes, kind: str) -> list[dict]:
+    settings = get_settings()
     with NamedTemporaryFile(prefix="osc-evidence-") as temporary:
         temporary.write(data)
         temporary.flush()
@@ -111,14 +113,21 @@ def parse_document(data: bytes, kind: str) -> list[dict]:
                     str(Path(temporary.name)),
                     kind,
                 ],
-                env={"PYTHONDONTWRITEBYTECODE": "1"},
+                env={
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PATH": os.defpath,
+                    "GRC_OCR_ENABLED": "1" if settings.grc_artifact_ocr_enabled else "0",
+                    "GRC_OCR_LANGUAGE": settings.grc_artifact_ocr_language,
+                },
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
-                timeout=14,
+                timeout=55 if settings.grc_artifact_ocr_enabled and kind == ".pdf" else 14,
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
             raise RejectedDocument("Document exceeded parser resource limits") from exc
+    if completed.returncode == 3:
+        raise StorageUnavailable("Configured local OCR is unavailable")
     if completed.returncode != 0 or len(completed.stdout) > 9_000_000:
         raise RejectedDocument("Malformed, active, or unsupported document")
     return json.loads(completed.stdout)

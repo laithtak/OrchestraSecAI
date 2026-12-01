@@ -1,5 +1,6 @@
 from enum import Enum
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -85,6 +86,8 @@ class Settings(BaseSettings):
     grc_artifact_s3_region: str = "us-east-1"
     grc_artifact_clamd_socket: str = ""
     grc_artifact_retention_days: int = Field(default=365, ge=1, le=3650)
+    grc_artifact_ocr_enabled: bool = False
+    grc_artifact_ocr_language: Literal["eng", "ara", "eng+ara"] = "eng"
 
     multi_tenant_enabled: bool = False
 
