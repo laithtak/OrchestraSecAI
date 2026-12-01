@@ -16,7 +16,7 @@ PATHS = {
 
 
 def schema_signature(url: str) -> tuple[tuple, tuple, tuple]:
-    engine = create_engine(url)
+    engine = create_engine(make_url(url).set(drivername="postgresql+psycopg2"))
     with engine.connect() as connection:
         columns = tuple(connection.execute(text("""
             SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default
@@ -49,7 +49,10 @@ def main() -> None:
     url = make_url(raw)
     if os.environ.get("CI") != "true" or url.host not in {"localhost", "127.0.0.1"}:
         raise RuntimeError("This rehearsal runs only against local CI PostgreSQL")
-    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    admin = create_engine(
+        url.set(database="postgres", drivername="postgresql+psycopg2"),
+        isolation_level="AUTOCOMMIT",
+    )
     signatures = {}
     for label, stages in PATHS.items():
         name = f"osc_beta_migration_{uuid4().hex[:12]}"
