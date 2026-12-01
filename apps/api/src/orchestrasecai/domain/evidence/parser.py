@@ -4,6 +4,7 @@ import csv
 import json
 import re
 import stat
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
@@ -27,6 +28,8 @@ MAX_PAGES = 250
 MAX_ARCHIVE_SIZE = 60 * 1024 * 1024
 MAX_ENTRY_SIZE = 8 * 1024 * 1024
 MAX_CHUNK = 2_000
+MAX_OCR_PAGES = 4
+MAX_RENDER_BYTES = 8 * 1024 * 1024
 WORD_NAMESPACE = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ACTIVE_PDF = {
     "/AA",
@@ -56,6 +59,10 @@ class RejectedDocument(ValueError):
     """The artifact does not meet the safe processing policy."""
 
 
+class OcrUnavailable(RuntimeError):
+    """A configured local OCR dependency failed; the artifact can be retried."""
+
+
 def kind_for_filename(filename: str) -> str:
     suffix = PurePosixPath(filename).suffix.lower()
     if not CLEAN_NAME.fullmatch(filename) or suffix not in MEDIA_TYPES:
@@ -72,7 +79,35 @@ def verify_signature(kind: str, header: bytes) -> None:
         raise RejectedDocument("Plain evidence must be UTF-8 text")
 
 
-def _pdf_file(path: Path) -> Iterator[tuple[int | None, str | None, str]]:
+def _ocr_pdf_page(path: Path, number: int, language: str) -> str:
+    """Render one page and run fixed local OCR commands under the parser limits."""
+    if language not in {"eng", "ara", "eng+ara"}:
+        raise OcrUnavailable("OCR language configuration is invalid")
+    try:
+        rendered = subprocess.run(
+            ["pdftoppm", "-f", str(number), "-l", str(number), "-singlefile",
+             "-scale-to", "1600", "-png", "-q", str(path)],
+            capture_output=True, timeout=5, check=False,
+        )
+        if rendered.returncode or not rendered.stdout or len(rendered.stdout) > MAX_RENDER_BYTES:
+            raise OcrUnavailable("PDF rasterization is unavailable")
+        recognized = subprocess.run(
+            ["tesseract", "stdin", "stdout", "-l", language, "--psm", "6"],
+            input=rendered.stdout, capture_output=True, timeout=7, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise OcrUnavailable("Local OCR is unavailable") from exc
+    if recognized.returncode or len(recognized.stdout) > MAX_TEXT:
+        raise OcrUnavailable("Local OCR is unavailable")
+    try:
+        return recognized.stdout.decode("utf-8").strip()
+    except UnicodeDecodeError as exc:
+        raise OcrUnavailable("Local OCR returned invalid text") from exc
+
+
+def _pdf_file(
+    path: Path, *, ocr_enabled: bool = False, ocr_language: str = "eng"
+) -> Iterator[tuple[int | None, str | None, str]]:
     with path.open("rb") as stream:
         reader = PdfReader(stream, strict=True)
         if reader.is_encrypted:
@@ -103,8 +138,17 @@ def _pdf_file(path: Path) -> Iterator[tuple[int | None, str | None, str]]:
             elif isinstance(item, NameObject) and item in ACTIVE_PDF:
                 raise RejectedDocument("PDF contains active content")
 
+        ocr_pages = 0
         for number, page in enumerate(reader.pages, 1):
-            yield number, None, page.extract_text()
+            text = page.extract_text() or ""
+            section = None
+            if ocr_enabled and len(text.strip()) < 20:
+                ocr_pages += 1
+                if ocr_pages > MAX_OCR_PAGES:
+                    raise RejectedDocument("PDF exceeds the OCR page limit")
+                text = _ocr_pdf_page(path, number, ocr_language)
+                section = "OCR page"
+            yield number, section, text
 
 
 def _docx_file(path: Path) -> Iterator[tuple[int | None, str | None, str]]:
@@ -169,9 +213,11 @@ def _text_file(path: Path, kind: str) -> Iterator[tuple[int | None, str | None, 
             yield None, None, raw
 
 
-def extract(path: Path, kind: str) -> list[dict]:
+def extract(
+    path: Path, kind: str, *, ocr_enabled: bool = False, ocr_language: str = "eng"
+) -> list[dict]:
     if kind == ".pdf":
-        pages = _pdf_file(path)
+        pages = _pdf_file(path, ocr_enabled=ocr_enabled, ocr_language=ocr_language)
     elif kind == ".docx":
         pages = _docx_file(path)
     else:

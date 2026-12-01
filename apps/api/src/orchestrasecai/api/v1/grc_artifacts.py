@@ -65,6 +65,7 @@ class ArtifactOut(Record):
     sha256: str
     classification: Classification
     status: ArtifactStatus
+    attempts: int
     created_at: datetime
     purge_after: datetime
     purged_at: datetime | None
