@@ -47,6 +47,10 @@ class ObjectStore:
             raise RejectedDocument("Stored artifact length mismatch")
         return data
 
+    def delete(self, key: str) -> None:
+        """S3 deletion is idempotent, including when the object was never written."""
+        self.client.delete_object(Bucket=self.bucket, Key=key)
+
 
 @lru_cache
 def artifact_store() -> ObjectStore:

@@ -84,6 +84,7 @@ class Settings(BaseSettings):
     grc_artifact_s3_endpoint: str = ""
     grc_artifact_s3_region: str = "us-east-1"
     grc_artifact_clamd_socket: str = ""
+    grc_artifact_retention_days: int = Field(default=365, ge=1, le=3650)
 
     multi_tenant_enabled: bool = False
 
