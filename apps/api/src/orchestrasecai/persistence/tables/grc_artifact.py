@@ -144,7 +144,7 @@ class GrcArtifactChunk(Base):
     content: Mapped[str] = mapped_column(Text)
     language: Mapped[str] = mapped_column(String(8), server_default="unknown")
     language_confidence: Mapped[float] = mapped_column(Numeric(4, 3), server_default="0")
-    table_cells: Mapped[list[str] | None] = mapped_column(JSONB)
+    table_cells: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     search: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True)
     )
