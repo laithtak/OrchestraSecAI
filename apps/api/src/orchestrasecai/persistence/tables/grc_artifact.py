@@ -7,6 +7,7 @@ from sqlalchemy import (
     CheckConstraint,
     Computed,
     DateTime,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     String,
@@ -41,7 +42,7 @@ class GrcArtifact(Base):
             name="ck_grc_artifact_classification",
         ),
         CheckConstraint(
-            "status IN ('quarantined', 'processing', 'ready', 'rejected', 'failed')",
+            "status IN ('quarantined', 'processing', 'ready', 'rejected', 'failed', 'purging', 'purged')",
             name="ck_grc_artifact_status",
         ),
         Index("ix_grc_artifact_worker", "status", "created_at"),
@@ -63,6 +64,34 @@ class GrcArtifact(Base):
     lease_token: Mapped[UUID | None]
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    purge_after: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    purge_lease_token: Mapped[UUID | None]
+    purge_lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def storage_key(self) -> str:
+        return f"grc/{self.org_id}/{self.assessment_id}/{self.id}/payload"
+
+
+class GrcArtifactUploadIntent(Base):
+    """Durable reference to an object whose artifact transaction has not committed."""
+
+    __tablename__ = "grc_artifact_upload_intents"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id", "assessment_id"],
+            ["grc_assessments.org_id", "grc_assessments.id"],
+        ),
+        Index("ix_grc_upload_intent_cleanup", "created_at", "lease_until"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    org_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"))
+    assessment_id: Mapped[UUID]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    lease_token: Mapped[UUID | None]
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def storage_key(self) -> str:

@@ -28,7 +28,11 @@ from orchestrasecai.persistence.tables.grc import (
     GrcRemediation,
     GrcReview,
 )
-from orchestrasecai.persistence.tables.grc_artifact import GrcArtifact, GrcArtifactChunk
+from orchestrasecai.persistence.tables.grc_artifact import (
+    GrcArtifact,
+    GrcArtifactChunk,
+    GrcArtifactUploadIntent,
+)
 from orchestrasecai.persistence.tables.vulnerability_imports import (
     ImportedFinding,
     ImportedFindingObservation,
@@ -47,6 +51,7 @@ __all__ = [
     "FindingEvidence",
     "GrcArtifact",
     "GrcArtifactChunk",
+    "GrcArtifactUploadIntent",
     "GrcAssessment",
     "GrcConclusion",
     "GrcControl",
