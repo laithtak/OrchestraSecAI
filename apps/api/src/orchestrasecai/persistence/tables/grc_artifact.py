@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -109,6 +110,13 @@ class GrcArtifactChunk(Base):
         ),
         CheckConstraint("ordinal >= 0", name="ck_grc_artifact_chunk_ordinal"),
         CheckConstraint(
+            "language IN ('en', 'ar', 'unknown')", name="ck_grc_artifact_chunk_language"
+        ),
+        CheckConstraint(
+            "language_confidence BETWEEN 0 AND 1",
+            name="ck_grc_artifact_chunk_language_confidence",
+        ),
+        CheckConstraint(
             "char_length(content) BETWEEN 1 AND 2000", name="ck_grc_artifact_chunk_text"
         ),
         Index("ix_grc_artifact_chunk_search", "search", postgresql_using="gin"),
@@ -129,6 +137,8 @@ class GrcArtifactChunk(Base):
     page: Mapped[int | None]
     section: Mapped[str | None] = mapped_column(String(120))
     content: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(8), server_default="unknown")
+    language_confidence: Mapped[float] = mapped_column(Numeric(4, 3), server_default="0")
     search: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True)
     )

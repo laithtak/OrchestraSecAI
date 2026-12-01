@@ -12,6 +12,8 @@ from defusedxml.ElementTree import fromstring
 from pypdf import PdfReader
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject, NameObject
 
+from orchestrasecai.domain.evidence.language import language_hint
+
 MEDIA_TYPES = {
     ".pdf": "application/pdf",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -184,8 +186,11 @@ def extract(path: Path, kind: str) -> list[dict]:
             raise RejectedDocument("Document contains invalid text characters")
         text = text.strip()
         for offset in range(0, len(text), MAX_CHUNK):
+            part = text[offset : offset + MAX_CHUNK]
+            language, confidence = language_hint(part)
             chunks.append(
-                {"page": page, "section": section, "text": text[offset : offset + MAX_CHUNK]}
+                {"page": page, "section": section, "text": part,
+                 "language": language, "language_confidence": confidence}
             )
         if len(chunks) > 3_000:
             raise RejectedDocument("Document exceeds chunk limit")

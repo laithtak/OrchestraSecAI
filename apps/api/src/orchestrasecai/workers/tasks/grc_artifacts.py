@@ -86,6 +86,8 @@ async def process_grc_artifact_task(_ctx) -> bool:
                     page=record["page"],
                     section=record["section"],
                     content=record["text"],
+                    language=record["language"],
+                    language_confidence=record["language_confidence"],
                 )
                 for ordinal, record in enumerate(chunks)
             ]

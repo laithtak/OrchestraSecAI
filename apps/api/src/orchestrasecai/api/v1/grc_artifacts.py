@@ -83,6 +83,8 @@ class SearchResult(Record):
     page: int | None
     section: str | None
     text: str
+    language: Literal["en", "ar", "unknown"]
+    language_confidence: float
 
 
 async def _receive(request: Request, stream: BinaryIO, kind: str) -> tuple[int, str]:
