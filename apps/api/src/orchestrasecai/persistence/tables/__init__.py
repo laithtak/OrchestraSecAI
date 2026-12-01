@@ -28,13 +28,12 @@ from orchestrasecai.persistence.tables.grc import (
     GrcRemediation,
     GrcReview,
 )
+from orchestrasecai.persistence.tables.grc_catalog import GrcCatalogDraft, GrcCatalogPublication
 from orchestrasecai.persistence.tables.vulnerability_imports import (
     ImportedFinding,
     ImportedFindingObservation,
     VulnerabilityImport,
 )
-
-from orchestrasecai.persistence.tables.grc_catalog import GrcCatalogDraft, GrcCatalogPublication
 
 __all__ = [
     "AdvisorySnapshot",

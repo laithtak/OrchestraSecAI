@@ -47,9 +47,8 @@ class CatalogDocument(Input):
         parents = {item.code: item.parent_code for item in self.controls}
         if len(parents) != len(self.controls):
             raise ValueError("Control codes must be unique")
-        for code in parents:
+        for code, parent in parents.items():
             active = {code}
-            parent = parents[code]
             while parent is not None:
                 if parent in active or parent not in parents:
                     raise ValueError("Control hierarchy must reference existing controls without cycles")

@@ -3,7 +3,16 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, String, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,7 +39,9 @@ class GrcCatalogDraft(Base):
 class GrcCatalogPublication(Base):
     __tablename__ = "grc_catalog_publications"
     __table_args__ = (
-        ForeignKeyConstraint(["org_id", "draft_id"], ["grc_catalog_drafts.org_id", "grc_catalog_drafts.id"]),
+        ForeignKeyConstraint(
+            ["org_id", "draft_id"], ["grc_catalog_drafts.org_id", "grc_catalog_drafts.id"]
+        ),
         ForeignKeyConstraint(["org_id", "published_by"], ["users.org_id", "users.id"]),
     )
 
@@ -38,4 +49,6 @@ class GrcCatalogPublication(Base):
     org_id: Mapped[UUID]
     version_id: Mapped[UUID] = mapped_column(ForeignKey("grc_framework_versions.id"), unique=True)
     published_by: Mapped[UUID]
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    published_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
