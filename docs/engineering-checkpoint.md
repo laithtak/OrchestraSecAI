@@ -26,7 +26,9 @@ All listed heads have successful hosted API and web CI. They remain drafts and r
 
 ## Current task
 
-Branch `integration/grc-beta-rehearsal` in `/workspace/work/osc-beta-integration` combines the current feature heads. It adds a DDL-free `009_grc_beta_integration` Alembic merge point above catalog 007 and artifact retention, vector and proposal 008 heads. Local Ruff passed, Alembic reports one head, 48 focused gateway/adversarial/evaluation tests passed, web lint and typecheck passed, and Playwright discovered the three named projects. The integration branch has not yet been pushed; its hosted database and browser CI has not run.
+Draft [integration PR #28](https://github.com/laithtak/OrchestraSecAI/pull/28) combines the current feature heads. It adds a DDL-free `009_grc_beta_integration` Alembic merge point above catalog 007 and artifact retention, vector and proposal 008 heads. Hosted [run 46604953676](https://github.com/laithtak/OrchestraSecAI/actions/runs/46604953676) passed on `b189d02`: 361 API tests, one GRC browser test, and web lint/typecheck/build. Local Ruff and Alembic single-head checks passed. The fresh, artifact-first, catalog-first and vector-first migration rehearsal script is being added next; it has not run yet.
+
+Draft [proposal frontend PR #29](https://github.com/laithtak/OrchestraSecAI/pull/29) adds bilingual live proposal generation/history and citation inspection; local web lint/typecheck passed and hosted CI is pending. Draft [vulnerability triage PR #33](https://github.com/laithtak/OrchestraSecAI/pull/33) recovers business criticality, remediation and candidate GRC gap APIs; local Ruff/compile/one-head checks passed and hosted CI is pending. These are not yet included in PR #28.
 
 ## Remaining gates
 
@@ -34,4 +36,4 @@ The restored cloud environment has no PostgreSQL/Docker socket, private object s
 
 ## Next executable action
 
-Commit and push the integration branch, run hosted CI on its exact head, fix combined migration or app failures, and record the result. Then review exact integration diff and request the user's approval before any Beta merge or production deployment.
+Run the new staged migration rehearsal in hosted CI and fix failures. Verify PR #29 and #33 hosted heads, then extend the reviewable integration rehearsal to include their frontend/backend contracts and tests. Track remaining OCR, bounded agent workflows and vulnerability frontend work under issues #30–#32. Request the user's approval before any Beta merge or production deployment.

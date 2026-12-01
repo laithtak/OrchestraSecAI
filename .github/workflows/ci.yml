@@ -50,6 +50,11 @@ jobs:
           MOCK_AI: "true"
           APP_ENV: test
         run: alembic upgrade head && pytest -q
+      - name: Rehearse fresh and staged Beta migrations
+        env:
+          DATABASE_URL_SYNC: postgresql://orchestrasec:orchestrasec@127.0.0.1:5432/orchestrasecai
+          APP_ENV: test
+        run: python scripts/check_beta_migrations.py
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
