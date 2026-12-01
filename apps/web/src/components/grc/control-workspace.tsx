@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Label, LabeledSelect, Notice, Pagination, Textarea } from "@/components/grc/ui";
 import { useGrcQuery } from "@/hooks/useGrcQuery";
+import { ProposalWorkspace } from "@/components/grc/proposal-workspace";
 import {
   grcError, listPath, proposedStatuses, writeGrc,
   type AssessedControl, type Conclusion, type Evidence, type Page, type Permission,
@@ -36,6 +37,8 @@ export function ControlWorkspace({
       </div>
       <p className="text-sm"><span className="font-medium">{text.effectiveConclusion}</span> · {text[control.effective_status]}</p>
       {conclusion && <ConclusionDetails conclusion={conclusion} text={text} locale={locale} />}
+      <ProposalWorkspace path={path} controlId={control.id}
+        canWrite={permissions.has("grc:conclusions:write")} text={text} locale={locale} />
       {conclusion && (canApprove || canReject) && (
         <ReviewForm conclusionId={conclusion.id} path={path} canApprove={canApprove}
           canReject={canReject} text={text} onChanged={onChanged} />
