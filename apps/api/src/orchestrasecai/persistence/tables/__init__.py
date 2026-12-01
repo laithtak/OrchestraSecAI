@@ -41,6 +41,11 @@ from orchestrasecai.persistence.tables.vulnerability_imports import (
     ImportedFindingObservation,
     VulnerabilityImport,
 )
+from orchestrasecai.persistence.tables.vulnerability_triage import (
+    FindingCandidateGap,
+    FindingRemediation,
+    VulnerabilityAssetProfile,
+)
 
 __all__ = [
     "AdvisorySnapshot",
@@ -51,7 +56,9 @@ __all__ = [
     "CrawlPage",
     "DomainVerificationChallenge",
     "Finding",
+    "FindingCandidateGap",
     "FindingEvidence",
+    "FindingRemediation",
     "GrcArtifact",
     "GrcArtifactChunk",
     "GrcArtifactEmbedding",
@@ -79,5 +86,6 @@ __all__ = [
     "ScanPolicy",
     "ScanTarget",
     "User",
+    "VulnerabilityAssetProfile",
     "VulnerabilityImport",
 ]

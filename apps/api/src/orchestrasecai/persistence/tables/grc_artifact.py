@@ -11,12 +11,13 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from orchestrasecai.persistence.base import Base
@@ -109,6 +110,18 @@ class GrcArtifactChunk(Base):
         ),
         CheckConstraint("ordinal >= 0", name="ck_grc_artifact_chunk_ordinal"),
         CheckConstraint(
+            "language IN ('en', 'ar', 'unknown')", name="ck_grc_artifact_chunk_language"
+        ),
+        CheckConstraint(
+            "language_confidence BETWEEN 0 AND 1",
+            name="ck_grc_artifact_chunk_language_confidence",
+        ),
+        CheckConstraint(
+            "table_cells IS NULL OR (jsonb_typeof(table_cells) = 'array' "
+            "AND jsonb_array_length(table_cells) BETWEEN 1 AND 200)",
+            name="ck_grc_artifact_chunk_table_cells",
+        ),
+        CheckConstraint(
             "char_length(content) BETWEEN 1 AND 2000", name="ck_grc_artifact_chunk_text"
         ),
         Index("ix_grc_artifact_chunk_search", "search", postgresql_using="gin"),
@@ -129,6 +142,9 @@ class GrcArtifactChunk(Base):
     page: Mapped[int | None]
     section: Mapped[str | None] = mapped_column(String(120))
     content: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(8), server_default="unknown")
+    language_confidence: Mapped[float] = mapped_column(Numeric(4, 3), server_default="0")
+    table_cells: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     search: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True)
     )

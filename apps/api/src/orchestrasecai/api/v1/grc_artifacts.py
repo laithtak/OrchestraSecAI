@@ -65,6 +65,7 @@ class ArtifactOut(Record):
     sha256: str
     classification: Classification
     status: ArtifactStatus
+    attempts: int
     created_at: datetime
     purge_after: datetime
     purged_at: datetime | None
@@ -83,6 +84,9 @@ class SearchResult(Record):
     page: int | None
     section: str | None
     text: str
+    language: Literal["en", "ar", "unknown"]
+    language_confidence: float
+    table_cells: list[str] | None
 
 
 async def _receive(request: Request, stream: BinaryIO, kind: str) -> tuple[int, str]:
