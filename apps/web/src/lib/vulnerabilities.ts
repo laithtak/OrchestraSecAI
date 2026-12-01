@@ -58,6 +58,66 @@ export interface AdvisoryReport {
   findings: FindingAdvisory[];
 }
 
+export type Criticality = "low" | "medium" | "high" | "critical";
+export type RemediationStatus = "open" | "in_progress" | "resolved";
+
+export interface AssetProfile {
+  target_id: string;
+  criticality: Criticality | null;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface FindingRemediation {
+  finding_id: string;
+  status: RemediationStatus;
+  plan: string;
+  version: number;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface TriageFinding {
+  finding_id: string;
+  external_id: string;
+  source: string;
+  latest_import_id: string;
+  observed_at: string;
+  title: string;
+  severity: Severity;
+  cvss_score: number | null;
+  cve: string | null;
+  priority: Criticality | null;
+  remediation: FindingRemediation | null;
+}
+
+export interface AssetInventory {
+  asset: AssetProfile;
+  offset: number;
+  has_next: boolean;
+  findings: TriageFinding[];
+}
+
+export interface CandidateGap {
+  finding_id: string;
+  assessment_id: string;
+  assessment_title: string;
+  control_id: string;
+  control_code: string;
+  control_title: string;
+  rationale: string;
+  created_by: string;
+  created_at: string;
+}
+
+export function triagePath(targetId: string) {
+  return `/vulnerability-triage/targets/${targetId}`;
+}
+
+export function findingTriagePath(findingId: string) {
+  return `/vulnerability-triage/findings/${findingId}`;
+}
+
 export const pageSize = 20;
 export const maxReportBytes = 256 * 1024;
 

@@ -26,6 +26,10 @@ export default function GrcPage() {
 
   useEffect(() => {
     if (localStorage.getItem(localeKey) === "ar") setLocale("ar");
+    const linkedAssessment = new URLSearchParams(window.location.search).get("assessment");
+    if (linkedAssessment && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(linkedAssessment)) {
+      setAssessmentId(linkedAssessment);
+    }
     if (!getToken()) {
       router.replace("/login");
       return;

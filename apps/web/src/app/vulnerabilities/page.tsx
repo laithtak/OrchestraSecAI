@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorNote } from "@/components/ui/status-badge";
 import { ImportForm } from "@/components/vulnerabilities/import-form";
+import { AssetTriage } from "@/components/vulnerabilities/asset-triage";
 import { ReportInventory } from "@/components/vulnerabilities/report-inventory";
 import { useVulnerabilityQuery } from "@/hooks/useVulnerabilityQuery";
 import { getToken } from "@/lib/api";
@@ -147,6 +148,7 @@ export default function VulnerabilityPage() {
                 ))}
               </select>
             </label>
+            <AssetTriage key={`triage:${asset.id}`} targetId={asset.id} role={role} />
             <AssetWorkspace key={asset.id} targetId={asset.id} canUpload={canUpload} />
           </>
         )}
