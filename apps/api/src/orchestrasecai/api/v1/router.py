@@ -4,6 +4,7 @@ from orchestrasecai.api.v1 import (
     auth,
     findings,
     grc,
+    grc_ai_settings,
     grc_artifacts,
     health,
     orgs,
@@ -32,3 +33,4 @@ api_router.include_router(reports.router)
 api_router.include_router(grc.router)
 api_router.include_router(vulnerability_imports.router)
 api_router.include_router(grc_artifacts.router)
+api_router.include_router(grc_ai_settings.router)
