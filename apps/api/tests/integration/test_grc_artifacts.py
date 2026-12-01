@@ -5,7 +5,8 @@ from hashlib import sha256
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import DBAPIError
 
 from orchestrasecai.api.v1 import grc_artifacts
 from orchestrasecai.config import get_settings
@@ -275,6 +276,12 @@ async def test_orphan_reconciliation_and_retention_keep_provenance(
     store.objects[orphan_key] = b"orphaned bytes"
     store.objects[artifact_key] = data
     store.objects[active_key] = data
+    async with db_factory() as db:
+        with pytest.raises(DBAPIError):
+            await db.execute(delete(GrcArtifactChunk).where(
+                GrcArtifactChunk.artifact_id == artifact_id
+            ))
+        await db.rollback()
     assert await worker.reconcile_grc_upload_intent_task({})
     assert orphan_key not in store.objects
     assert await worker.purge_grc_artifact_task({})

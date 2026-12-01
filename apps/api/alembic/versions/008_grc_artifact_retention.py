@@ -63,6 +63,7 @@ def upgrade() -> None:
                 JOIN grc_evidence_revisions AS r ON r.id = a.evidence_revision_id
                 WHERE a.id = OLD.artifact_id AND a.org_id = OLD.org_id
                   AND a.assessment_id = OLD.assessment_id
+                  AND a.status = 'purging'
                   AND a.purge_lease_token IS NOT NULL
                   AND a.purge_after <= now() AND r.expires_at <= now()
             ) THEN
