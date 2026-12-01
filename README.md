@@ -47,9 +47,11 @@ docker compose -f docker/compose/docker-compose.yml up --build
 - **API:** http://localhost:8000/api/v1/health  
 - **OpenAPI:** http://localhost:8000/api/v1/openapi.json  
 
-> **Known gap:** migration `008_grc_artifact_vectors` runs `CREATE EXTENSION vector`, but the
-> Compose files still use `postgres:16-alpine`, which does not include pgvector. Until the image
-> is switched to `pgvector/pgvector:pg16` (the image CI uses), `migrate` fails on a fresh database.
+Compose uses `pgvector/pgvector:pg16` (the same image as CI) because migration
+`008_grc_artifact_vectors` requires the `vector` extension. If you have an existing
+`postgres_data` volume created with the earlier `postgres:16-alpine` image, recreate it
+(`docker compose ... down -v`) or run `REINDEX DATABASE orchestrasecai;` after switching. The
+two images use different C libraries, so text index collation can differ.
 
 Default seed user (from `.env`):
 
