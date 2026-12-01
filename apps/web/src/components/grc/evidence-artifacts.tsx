@@ -21,6 +21,8 @@ const statusStyle: Record<ArtifactStatus, string> = {
   ready: "bg-green-50 text-green-900",
   rejected: "bg-red-50 text-red-900",
   failed: "bg-red-50 text-red-900",
+  purging: "bg-amber-50 text-amber-900",
+  purged: "bg-slate-100 text-slate-700",
 };
 
 export function EvidenceArtifacts({
