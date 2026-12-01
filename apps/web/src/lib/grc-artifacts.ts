@@ -3,7 +3,7 @@ import { listPath } from "@/lib/grc";
 
 export const artifactClassifications = ["internal", "confidential", "restricted"] as const;
 export type ArtifactClassification = (typeof artifactClassifications)[number];
-export type ArtifactStatus = "quarantined" | "processing" | "ready" | "rejected" | "failed";
+export type ArtifactStatus = "quarantined" | "processing" | "ready" | "rejected" | "failed" | "purging" | "purged";
 
 export interface EvidenceArtifact {
   id: string;
