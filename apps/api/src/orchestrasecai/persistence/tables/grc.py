@@ -121,6 +121,10 @@ class GrcEvidenceRevision(Base):
     __table_args__ = (
         UniqueConstraint("evidence_id", "revision", name="uq_grc_evidence_revision"),
         UniqueConstraint(
+            "org_id", "assessment_id", "evidence_id", "id",
+            name="uq_grc_revision_evidence_id",
+        ),
+        UniqueConstraint(
             "org_id",
             "assessment_id",
             "id",
