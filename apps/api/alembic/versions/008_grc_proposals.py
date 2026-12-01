@@ -1,7 +1,7 @@
 """Persist durable GRC proposal requests and validated output provenance.
 
-Revision ID: 007_grc_proposals
-Revises: 004_grc_alpha
+Revision ID: 008_grc_proposals
+Revises: 007_grc_artifacts
 """
 
 from collections.abc import Sequence
@@ -11,8 +11,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "007_grc_proposals"
-down_revision: str | None = "004_grc_alpha"
+revision: str = "008_grc_proposals"
+down_revision: str | None = "007_grc_artifacts"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
