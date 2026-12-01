@@ -92,8 +92,15 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
 
     own = await client.get(f"{path}/proposals/{proposal['id']}", headers=author)
     assert own.status_code == 200
+    listing = await client.get(f"{path}/proposals", headers=author)
+    assert listing.status_code == 200
+    assert listing.json()[0]["id"] == proposal["id"]
     other = await client.get(f"{path}/proposals/{proposal['id']}", headers=tenant_b.headers())
     assert other.status_code == 404
+    assert (await client.get(f"{path}/proposals", headers=tenant_b.headers())).status_code == 404
+    assert (await client.post(
+        proposal_path, headers=tenant_a.headers("viewer"), json={"query": "access review"}
+    )).status_code == 403
 
     fake.output_artifact = uuid4()
     fabricated = await client.post(proposal_path, headers=author, json={"query": "access review"})

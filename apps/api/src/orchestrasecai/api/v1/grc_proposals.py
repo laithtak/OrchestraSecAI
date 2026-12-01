@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Query as QueryParam
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from redis.asyncio import Redis
 from sqlalchemy import select
@@ -83,6 +84,15 @@ class ProposalOut(Strict):
     prompt_version: str
     synthetic: bool
     current: bool
+
+
+class ProposalSummary(Strict):
+    id: UUID
+    control_id: UUID
+    requested_by: UUID
+    created_at: datetime
+    recommendation: str
+    synthetic: bool
 
 
 def proposal_gateway(request: Request) -> Gateway:
@@ -278,3 +288,36 @@ async def get_proposal(
     if record is None:
         raise HTTPException(404, "Proposal not found")
     return await _out(db, record)
+
+
+@router.get("/proposals")
+async def list_proposals(
+    assessment_id: UUID,
+    db: DB,
+    user: Reader,
+    limit: Annotated[int, QueryParam(ge=1, le=50)] = 20,
+    offset: Annotated[int, QueryParam(ge=0, le=1_000_000)] = 0,
+) -> list[ProposalSummary]:
+    await load_assessment(db, user.org_id, assessment_id)
+    records = await db.scalars(
+        select(GrcProposal)
+        .where(
+            GrcProposal.org_id == user.org_id,
+            GrcProposal.assessment_id == assessment_id,
+            GrcProposal.status == "succeeded",
+        )
+        .order_by(GrcProposal.created_at.desc(), GrcProposal.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    return [
+        ProposalSummary(
+            id=record.id,
+            control_id=record.control_id,
+            requested_by=record.requested_by,
+            created_at=record.created_at,
+            recommendation=record.result["recommendation"],
+            synthetic=record.result["synthetic"],
+        )
+        for record in records
+    ]
