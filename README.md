@@ -4,7 +4,33 @@
 
 # OrchestraSecAI
 
-Passive web security scanner — modular monolith with FastAPI, ARQ workers, Next.js UI, and optional vLLM-powered reports.
+AI-assisted GRC and vulnerability-intelligence platform built on an authorized, passive-by-default
+web security scanner. It is a modular monolith with a FastAPI API, ARQ workers, PostgreSQL (with
+pgvector), Redis and a Next.js UI. Inference goes through a tenant-scoped, model-agnostic gateway.
+Deterministic reports and a mock AI mode keep it usable with no model at all.
+
+> **Status:** Alpha is tagged `v0.2.0-alpha`. The Beta work (evidence artifacts, catalog
+> governance, model gateway, cited proposals, hybrid retrieval, vulnerability triage, OCR) is
+> merged on `main`. It has passed CI only against synthetic fixtures. It is not yet qualified
+> against live object storage, ClamAV, model providers or licensed regulatory content. See
+> [`docs/engineering-checkpoint.md`](docs/engineering-checkpoint.md).
+
+## What it does
+
+| Area | Capabilities |
+|------|--------------|
+| **Passive scanning** | DNS TXT ownership verification, exact-host scope, SSRF-safe egress, durable scan lifecycle, header/cookie/TLS/disclosure checks, deterministic reports with optional AI enrichment |
+| **GRC assessments** | Versioned frameworks and controls, assessments, evidence revisions with expiry, separate author and reviewer, readiness and remediation |
+| **Regulatory catalog** | Tenant-scoped catalog drafts, comparison with published versions, immutable publication |
+| **Evidence artifacts** | Upload to private S3-compatible storage with SHA-256 hashing, ClamAV malware scanning before acceptance, resource-limited extraction (PDF, DOCX, TXT, CSV), optional local OCR, retention and purge, orphan reconciliation |
+| **Retrieval** | Tenant- and revision-scoped PostgreSQL full-text search, optional pgvector hybrid ranking, page/section provenance for citations, English/Arabic language hints |
+| **AI proposals** | Advisory control-assessment proposals that must cite evidence chunks; output is treated as untrusted and never changes status without human review |
+| **Model gateway** | Per-tenant routing policy and budgets across `mock`, `openai_compatible`, `vllm`, `ollama` and `anthropic` providers; usage accounting; private-host and metadata-endpoint SSRF protection |
+| **Vulnerability intelligence** | CSV/JSON report import with idempotent receipts, normalization and deduplication, advisory snapshots, asset criticality, remediation tracking, candidate GRC gap linking |
+| **Web UI** | Dashboard, targets, scans, vulnerabilities and a bilingual (English/Arabic) GRC workspace with evidence, proposals and owner AI settings |
+
+AI output is a proposal, not an authorization or a compliance determination. The platform does
+not certify regulatory compliance. Shipped catalog content is synthetic.
 
 ## Quick start (Docker)
 
@@ -12,7 +38,7 @@ The Compose quick start is a development environment. It intentionally uses deve
 mock AI, and local service credentials; it is not a production deployment configuration.
 
 ```bash
-cd orchestrasecai
+cd OrchestraSecAI
 cp .env.example .env
 docker compose -f docker/compose/docker-compose.yml up --build
 ```
@@ -20,6 +46,12 @@ docker compose -f docker/compose/docker-compose.yml up --build
 - **Web UI:** http://localhost:3000  
 - **API:** http://localhost:8000/api/v1/health  
 - **OpenAPI:** http://localhost:8000/api/v1/openapi.json  
+
+Compose uses `pgvector/pgvector:pg16` (the same image as CI) because migration
+`008_grc_artifact_vectors` requires the `vector` extension. If you have an existing
+`postgres_data` volume created with the earlier `postgres:16-alpine` image, recreate it
+(`docker compose ... down -v`) or run `REINDEX DATABASE orchestrasecai;` after switching. The
+two images use different C libraries, so text index collation can differ.
 
 Default seed user (from `.env`):
 
@@ -29,6 +61,8 @@ Default seed user (from `.env`):
 ## Local development
 
 ### API + worker
+
+Requires Python 3.12+, PostgreSQL 16 with the `vector` extension available, and Redis 7.
 
 ```bash
 cd apps/api
@@ -87,11 +121,46 @@ docker compose -f docker/compose/docker-compose.yml -f docker/compose/docker-com
 
 Set `MOCK_AI=false` and `VLLM_BASE_URL` to your inference endpoint.
 
-## GRC Alpha demo
+## GRC workspace
 
-The GRC workspace uses PostgreSQL for synthetic framework assessments, evidence revisions,
-independent review, readiness and remediation. Run the local workflow with separate author
-and reviewer accounts using the [synthetic demo instructions](docs/architecture/grc-system-design.md#run-the-synthetic-demo-locally).
+The GRC workspace (`/grc` in the web UI, `/api/v1/grc/...` in the API) uses PostgreSQL for
+synthetic framework assessments, evidence revisions, independent review, readiness and
+remediation. Run the local workflow with separate author and reviewer accounts using the
+[synthetic demo instructions](docs/architecture/grc-system-design.md#run-the-synthetic-demo-locally).
+
+### Evidence artifacts
+
+File uploads are stored in a private S3-compatible bucket. They are accepted only after a
+ClamAV scan and are extracted in a resource-limited subprocess. Uploads stay disabled until
+storage and scanning are configured:
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `GRC_ARTIFACT_BUCKET` | _(empty)_ | Private bucket for evidence files |
+| `GRC_ARTIFACT_S3_ENDPOINT` / `GRC_ARTIFACT_S3_REGION` | _(empty)_ / `us-east-1` | S3-compatible endpoint |
+| `GRC_ARTIFACT_CLAMD_SOCKET` | _(empty)_ | ClamAV daemon socket used before acceptance |
+| `GRC_ARTIFACT_MAX_BYTES` | 50 MiB | Upload size limit (max 100 MiB) |
+| `GRC_ARTIFACT_RETENTION_DAYS` | `365` | Content and extracted-text retention window |
+| `GRC_EVIDENCE_VALIDITY_DAYS` | `90` | Default evidence revision validity |
+| `GRC_ARTIFACT_OCR_ENABLED` | `false` | Opt-in local OCR for scanned PDFs (`pdftoppm` + `tesseract`) |
+| `GRC_ARTIFACT_OCR_LANGUAGE` | `eng` | `eng`, `ara` or `eng+ara` |
+
+See [artifact retention](docs/grc-artifact-retention.md), [evidence OCR](docs/grc-evidence-ocr.md)
+and [hybrid retrieval](docs/architecture/grc-hybrid-retrieval.md).
+
+### AI settings and proposals
+
+Organization owners configure providers, routing and budgets under `/api/v1/grc/ai`. Proposals
+are generated per control (`POST /api/v1/grc/assessments/{id}/controls/{control_id}/proposals`).
+Each proposal keeps its citations, model and uncertainty, and remains advisory until a human
+reviews it. With `MOCK_AI=true`, a deterministic mock provider is used.
+
+## Vulnerability intelligence
+
+Import existing scanner or pentest reports as CSV or JSON under `/api/v1/vulnerability-imports`.
+Triage them under `/api/v1/vulnerability-triage` (asset inventory, business criticality,
+remediation, candidate GRC gaps), or use the `/vulnerabilities` page. Imports never trigger
+scans or change scan authorization. See [vulnerability imports](docs/vulnerability-imports.md).
 
 ## Application environments
 
@@ -112,18 +181,24 @@ settings. Invalid configuration stops the process before it serves requests or e
 
 | Layer | Path | Role |
 |-------|------|------|
-| API | `apps/api/src/orchestrasecai/api/` | REST, auth, enqueue scans |
-| Scanner | `apps/api/src/orchestrasecai/scanner/` | Crawler + plugin runtime |
-| Checks (plugins) | `apps/api/src/orchestrasecai/checks/` | Header, Cookie, TLS, Disclosure |
-| Workers | `apps/api/src/orchestrasecai/workers/` | ARQ `run_agent_scan_task`, `run_ai_analysis_task`, stale-scan reaper cron |
-| AI | `apps/api/src/orchestrasecai/ai/` | vLLM client, YAML prompts, reports |
-| Web | `apps/web/` | Next.js dashboard |
+| API | `apps/api/src/orchestrasecai/api/v1/` | REST: auth, orgs, targets, scans, findings, reports, GRC, catalog, artifacts, proposals, AI settings, vulnerability imports and triage |
+| Domain | `apps/api/src/orchestrasecai/domain/` | Business rules for scans, GRC and vulnerability intelligence |
+| Persistence | `apps/api/src/orchestrasecai/persistence/`, `apps/api/alembic/` | SQLAlchemy models and linear Alembic migrations (`001`–`012`) |
+| Scanner | `apps/api/src/orchestrasecai/scanner/` | Crawler and plugin runtime behind the egress gateway |
+| Checks (plugins) | `apps/api/src/orchestrasecai/checks/` | Header, cookie, TLS, disclosure |
+| Security | `apps/api/src/orchestrasecai/security/` | Egress and SSRF policy, scope, auth, RBAC, redaction |
+| Workers | `apps/api/src/orchestrasecai/workers/` | ARQ scan, AI analysis, artifact processing and retention jobs, stale-scan reaper |
+| AI | `apps/api/src/orchestrasecai/ai/` | Report client, YAML prompts, `grc_gateway` (policy, budgets, providers) |
+| Agent | `apps/api/src/orchestrasecai/agent/` | LangGraph agent with bounded tools |
+| Web | `apps/web/` | Next.js dashboard and GRC workspace |
+| Deployment | `docker/compose/` | Default, dev (hot reload) and GPU Compose files |
 
 ## Feature flags
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `MOCK_AI` | `true` | Canned AI JSON without GPU |
+| `MOCK_AI` | `true` | Canned AI JSON and mock GRC provider, no GPU or API key |
+| `ADVISORY_REFRESH_ENABLED` | `false` | Daily CISA KEV and FIRST EPSS advisory refresh in the worker |
 | `QDRANT_ENABLED` | `false` | Similar-finding embeddings |
 | `MULTI_TENANT_ENABLED` | `false` | Org switcher (UI stub) |
 
@@ -139,11 +214,17 @@ settings. Invalid configuration stops the process before it serves requests or e
   atomic transitions, leases, cancellation, crash recovery
 - **Deterministic reports:** generated without an LLM; AI enrichment is optional and
   labelled non-authoritative
+- **Tenant isolation:** every GRC, artifact, retrieval, proposal and vulnerability query is
+  scoped to the caller's organization. Cross-tenant lookups return 404 and are covered by tests.
+- **Untrusted AI and documents:** uploaded files are malware-scanned and parsed in a
+  resource-limited sandbox. Model output must cite evidence and is validated before storage.
+  Inference endpoints are checked against private and metadata addresses. See
+  [`docs/architecture/grc-threat-model.md`](docs/architecture/grc-threat-model.md).
 
 ## Tests
 
 ```bash
-cd apps/api && pytest
+cd apps/api && ruff check src tests && pytest
 cd apps/web && npm run lint && npm run build
 ```
 
@@ -153,11 +234,25 @@ reachable. DNS and HTTP are always simulated in-process; no test contacts a real
 To run them locally with throwaway containers:
 
 ```bash
-docker run -d --name osc-pg -e POSTGRES_USER=orchestrasec -e POSTGRES_PASSWORD=orchestrasec -e POSTGRES_DB=orchestrasecai -p 55432:5432 postgres:16-alpine
+docker run -d --name osc-pg -e POSTGRES_USER=orchestrasec -e POSTGRES_PASSWORD=orchestrasec -e POSTGRES_DB=orchestrasecai -p 55432:5432 pgvector/pgvector:pg16
 docker run -d --name osc-redis -p 56379:6379 redis:7-alpine
 export DATABASE_URL=postgresql+asyncpg://orchestrasec:orchestrasec@localhost:55432/orchestrasecai DATABASE_URL_SYNC=postgresql://orchestrasec:orchestrasec@localhost:55432/orchestrasecai REDIS_URL=redis://localhost:56379/0 APP_ENV=test
 cd apps/api && alembic upgrade head && pytest
 ```
+
+## Documentation
+
+| Topic | Document |
+|-------|----------|
+| Roadmap, PRD, traceability | [`docs/product/`](docs/product/) |
+| Platform architecture | [`docs/architecture.md`](docs/architecture.md) |
+| GRC design, data model, threat model | [`docs/architecture/`](docs/architecture/) |
+| Scan lifecycle and passive-only policy | [`docs/scan-lifecycle.md`](docs/scan-lifecycle.md), [`docs/passive-only-policy.md`](docs/passive-only-policy.md) |
+| Platform threat model | [`docs/threat-model.md`](docs/threat-model.md) |
+| Current status and open gates | [`docs/engineering-checkpoint.md`](docs/engineering-checkpoint.md), [`docs/engineering-register.md`](docs/engineering-register.md) |
+| Contributor and agent workflow | [`docs/claude-workflow.md`](docs/claude-workflow.md), [`CLAUDE.md`](CLAUDE.md) |
+
+`docs/system-overview.md` is partially outdated.
 
 ## License
 

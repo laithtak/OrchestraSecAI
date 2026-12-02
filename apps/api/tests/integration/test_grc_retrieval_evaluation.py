@@ -70,6 +70,7 @@ async def _indexed_artifact(db, *, run, text, status="ready", expired=False, sup
         classification="internal",
         status=status,
         attempts=1,
+        purge_after=revision.expires_at + timedelta(days=365),
     )
     db.add(artifact)
     await db.flush()

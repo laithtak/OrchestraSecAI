@@ -116,6 +116,9 @@ async def search_artifacts(
             chunks.page,
             chunks.section,
             chunks.content.label("text"),
+            chunks.language,
+            chunks.language_confidence,
+            chunks.table_cells,
         )
         .join(
             GrcArtifact,
@@ -173,6 +176,9 @@ async def _hybrid_search(
             chunks.page,
             chunks.section,
             chunks.content.label("text"),
+            chunks.language,
+            chunks.language_confidence,
+            chunks.table_cells,
         )
         .join(
             GrcArtifact,

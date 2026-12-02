@@ -9,7 +9,11 @@ from orchestrasecai.observability.sentry import init_sentry
 from orchestrasecai.observability.tracing import init_tracing
 from orchestrasecai.workers.tasks.advisories import refresh_public_advisories_task
 from orchestrasecai.workers.tasks.ai import run_ai_analysis_task
-from orchestrasecai.workers.tasks.grc_artifacts import process_grc_artifact_task
+from orchestrasecai.workers.tasks.grc_artifacts import (
+    process_grc_artifact_task,
+    purge_grc_artifact_task,
+    reconcile_grc_upload_intent_task,
+)
 from orchestrasecai.workers.tasks.scan import reap_stale_scans_task, run_agent_scan_task
 
 settings = get_settings()
@@ -54,8 +58,13 @@ class WorkerSettings:
                 timeout=120,
             ),
         )
-    if settings.grc_artifact_bucket and settings.grc_artifact_clamd_socket:
-        cron_jobs += (cron(process_grc_artifact_task, second=20, unique=True),)
+    if settings.grc_artifact_bucket:
+        cron_jobs += (
+            cron(reconcile_grc_upload_intent_task, second=10, unique=True),
+            cron(purge_grc_artifact_task, minute=5, second=0, unique=True),
+        )
+        if settings.grc_artifact_clamd_socket:
+            cron_jobs += (cron(process_grc_artifact_task, second=20, unique=True),)
     max_jobs = settings.worker_concurrency
     # The scan enforces its own deadline (and records timed_out); the ARQ timeout is a
     # backstop slightly above it.

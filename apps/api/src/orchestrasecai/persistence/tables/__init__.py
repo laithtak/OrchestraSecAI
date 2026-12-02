@@ -32,11 +32,19 @@ from orchestrasecai.persistence.tables.grc_artifact import (
     GrcArtifact,
     GrcArtifactChunk,
     GrcArtifactEmbedding,
+    GrcArtifactUploadIntent,
 )
+from orchestrasecai.persistence.tables.grc_catalog import GrcCatalogDraft, GrcCatalogPublication
+from orchestrasecai.persistence.tables.grc_proposal import GrcProposal
 from orchestrasecai.persistence.tables.vulnerability_imports import (
     ImportedFinding,
     ImportedFindingObservation,
     VulnerabilityImport,
+)
+from orchestrasecai.persistence.tables.vulnerability_triage import (
+    FindingCandidateGap,
+    FindingRemediation,
+    VulnerabilityAssetProfile,
 )
 
 __all__ = [
@@ -48,11 +56,16 @@ __all__ = [
     "CrawlPage",
     "DomainVerificationChallenge",
     "Finding",
+    "FindingCandidateGap",
     "FindingEvidence",
+    "FindingRemediation",
     "GrcArtifact",
     "GrcArtifactChunk",
     "GrcArtifactEmbedding",
+    "GrcArtifactUploadIntent",
     "GrcAssessment",
+    "GrcCatalogDraft",
+    "GrcCatalogPublication",
     "GrcConclusion",
     "GrcControl",
     "GrcEvidence",
@@ -60,6 +73,7 @@ __all__ = [
     "GrcEvidenceRevision",
     "GrcFramework",
     "GrcFrameworkVersion",
+    "GrcProposal",
     "GrcRemediation",
     "GrcReview",
     "ImportedFinding",
@@ -72,5 +86,6 @@ __all__ = [
     "ScanPolicy",
     "ScanTarget",
     "User",
+    "VulnerabilityAssetProfile",
     "VulnerabilityImport",
 ]

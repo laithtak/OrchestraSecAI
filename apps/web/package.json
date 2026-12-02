@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=grc-alpha",
+    "test:e2e:artifacts": "playwright test --project=grc-artifacts",
+    "test:e2e:ai": "playwright test --project=grc-ai",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
