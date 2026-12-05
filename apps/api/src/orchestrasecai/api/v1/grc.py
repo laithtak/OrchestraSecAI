@@ -1,9 +1,11 @@
 """Organization-scoped governance, risk and compliance API."""
 
+import csv
+from io import StringIO
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -213,6 +215,50 @@ async def get_assessment(assessment_id: UUID, db: DB, user: AssessmentReader) ->
 async def readiness(assessment_id: UUID, db: DB, user: AssessmentReader) -> ReadinessOut:
     context = await load_assessment(db, user.org_id, assessment_id)
     return (await assessment_snapshot(db, context)).readiness
+
+
+def csv_cell(value: object) -> str:
+    """Keep tenant-provided text from becoming spreadsheet formulas."""
+    cell = "" if value is None else str(value)
+    if cell.lstrip().startswith(("=", "+", "-", "@")) or cell.startswith(("\t", "\r", "\n")):
+        return "'" + cell
+    return cell
+
+
+@assessment_router.get("/export.csv")
+async def export_assessment_csv(assessment_id: UUID, db: DB, user: AssessmentReader) -> Response:
+    """Export the current, server-scored control inventory for audit review."""
+    context = await load_assessment(db, user.org_id, assessment_id)
+    snapshot = await assessment_snapshot(db, context)
+    generated_at = await database_now(db)
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow((
+        "assessment_id", "assessment_title", "framework", "framework_version", "synthetic",
+        "generated_at", "readiness_percent", "coverage_percent", "control_code",
+        "control_title", "effective_status", "conclusion_id", "conclusion_status",
+        "evidence_revision_ids", "review_decision",
+    ))
+    for control in snapshot.controls:
+        conclusion = control.conclusion
+        writer.writerow(tuple(map(csv_cell, (
+            context.assessment.id, context.assessment.title, context.framework.name,
+            context.version.version, context.framework.synthetic, generated_at.isoformat(),
+            snapshot.readiness.readiness_percent, snapshot.readiness.coverage_percent,
+            control.code, control.title, control.effective_status.value,
+            conclusion.id if conclusion else None, conclusion.status if conclusion else None,
+            " ".join(str(item) for item in conclusion.evidence_revision_ids) if conclusion else None,
+            conclusion.review.decision if conclusion and conclusion.review else None,
+        ))))
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="assessment-{assessment_id}.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @assessment_router.get("/controls")
