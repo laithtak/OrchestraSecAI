@@ -188,9 +188,35 @@ def _docx_file(path: Path) -> Iterator[tuple[int | None, str | None, str, list[s
             WORD_NAMESPACE + name for name in ("object", "altChunk", "control", "instrText")
         }:
             raise RejectedDocument("DOCX contains embedded or active content")
-    for position, paragraph in enumerate(document.iter(WORD_NAMESPACE + "p"), 1):
-        text = " ".join(node.text or "" for node in paragraph.iter(WORD_NAMESPACE + "t"))
-        yield None, f"paragraph {position}", text, None
+    body = document.find(WORD_NAMESPACE + "body")
+    if body is None:
+        raise RejectedDocument("DOCX has no document body")
+    paragraph_number = 0
+    table_number = 0
+    for element in body:
+        if element.tag == WORD_NAMESPACE + "p":
+            paragraph_number += 1
+            text = " ".join(node.text or "" for node in element.iter(WORD_NAMESPACE + "t"))
+            yield None, f"paragraph {paragraph_number}", text, None
+        elif element.tag == WORD_NAMESPACE + "tbl":
+            table_number += 1
+            for row_number, row in enumerate(element.findall(WORD_NAMESPACE + "tr"), 1):
+                cells = []
+                reliable = True
+                for cell in row.findall(WORD_NAMESPACE + "tc"):
+                    if cell.find(".//" + WORD_NAMESPACE + "gridSpan") is not None or cell.find(
+                        ".//" + WORD_NAMESPACE + "vMerge"
+                    ) is not None or cell.find(WORD_NAMESPACE + "tbl") is not None:
+                        reliable = False
+                    paragraphs = cell.iter(WORD_NAMESPACE + "p")
+                    cells.append("\n".join(
+                        " ".join(node.text or "" for node in paragraph.iter(WORD_NAMESPACE + "t"))
+                        for paragraph in paragraphs
+                    ))
+                if not cells:
+                    continue
+                text = " | ".join(cells)
+                yield None, f"table {table_number} row {row_number}", text, cells if reliable else None
 
 
 def _text_file(
