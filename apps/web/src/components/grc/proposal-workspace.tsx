@@ -33,6 +33,9 @@ interface Proposal extends ProposalSummary {
   requested_by: string;
   status: string;
   rationale: string;
+  missing_evidence: string[];
+  contradictory_evidence: string[];
+  uncertainty: string | null;
   citations: Citation[];
   provider_id: string;
   model: string;
@@ -118,6 +121,25 @@ export function ProposalWorkspace({ path, controlId, canWrite, text, locale }: {
           </p>
           {selected.data.synthetic && <Notice>{text.aiProposalSynthetic}</Notice>}
           <p className="whitespace-pre-wrap break-words">{selected.data.rationale}</p>
+          {selected.data.missing_evidence?.length > 0 && (
+            <div>
+              <p className="font-medium">{text.aiProposalMissingEvidence}</p>
+              <ul className="list-disc space-y-1 ps-5">
+                {selected.data.missing_evidence.map((item, index) => <li key={index} className="whitespace-pre-wrap break-words">{item}</li>)}
+              </ul>
+            </div>
+          )}
+          {selected.data.contradictory_evidence?.length > 0 && (
+            <div>
+              <p className="font-medium">{text.aiProposalContradictions}</p>
+              <ul className="list-disc space-y-1 ps-5">
+                {selected.data.contradictory_evidence.map((item, index) => <li key={index} className="whitespace-pre-wrap break-words">{item}</li>)}
+              </ul>
+            </div>
+          )}
+          {selected.data.uncertainty && (
+            <p className="whitespace-pre-wrap break-words"><span className="font-medium">{text.aiProposalUncertainty}: </span>{selected.data.uncertainty}</p>
+          )}
           <div>
             <p className="font-medium">{text.aiProposalCitations}</p>
             <ol className="mt-1 space-y-2">
