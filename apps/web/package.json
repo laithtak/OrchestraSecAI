@@ -10,6 +10,7 @@
     "test:e2e": "playwright test --project=grc-alpha",
     "test:e2e:artifacts": "playwright test --project=grc-artifacts",
     "test:e2e:ai": "playwright test --project=grc-ai",
+    "test:e2e:vulnerability": "playwright test --project=vulnerability",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
