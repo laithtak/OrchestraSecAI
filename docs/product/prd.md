@@ -73,6 +73,8 @@ The following reconstructed commercial MVP requirements are provisional. The eng
 | MVP-OPS-01 | SaaS and customer-managed operations. | Document residency, backup/restore, recovery objectives, deployment, upgrades, rollback, monitoring and cost within the operating budget. Confirm region and objectives. |
 | MVP-AI-01 | AI quality and security gates. | Version data and prompts, measure mapping/citation/assessment accuracy, abstention, validity, latency, cost and adversarial isolation in English and Arabic. Confirm thresholds and independent review. |
 
+The completion assignment proposes provisional release gates of mapping precision at least 90%, mapping recall at least 85%, citation precision at least 95%, reviewer agreement at least 90%, structured output validity at least 99.5% after bounded retries, unsupported regulatory claims at most 2%, and zero unauthorized execution or cross-tenant leakage. These thresholds need a reviewed dataset, sample-size policy, model versions and qualified regulatory assessment before release decisions use them.
+
 | Area | Roadmap context | Decision needed |
 | --- | --- | --- |
 | Regulatory content | Start with Saudi and GCC compliance workflows, with regulatory framework provenance and content permissions. | Choose the first approved framework editions, authorized source text and interpretation owner. |
