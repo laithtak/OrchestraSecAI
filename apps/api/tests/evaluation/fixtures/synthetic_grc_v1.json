@@ -1,0 +1,9 @@
+{
+  "version": "synthetic-grc-v1",
+  "cases": [
+    {"case_id": "en-access", "language": "en", "relevant": ["en-access-evidence"], "supporting": ["en-access-evidence"], "status": "compliant", "abstain": false},
+    {"case_id": "en-missing", "language": "en", "relevant": [], "supporting": [], "status": "insufficient_evidence", "abstain": true},
+    {"case_id": "ar-access", "language": "ar", "relevant": ["ar-access-evidence"], "supporting": ["ar-access-evidence"], "status": "compliant", "abstain": false},
+    {"case_id": "ar-missing", "language": "ar", "relevant": [], "supporting": [], "status": "insufficient_evidence", "abstain": true}
+  ]
+}
