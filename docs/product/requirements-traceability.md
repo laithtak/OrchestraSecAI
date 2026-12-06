@@ -1,6 +1,6 @@
 # Product requirements traceability
 
-The matrix records expected verification and separates evidence already available on the foundation branch from Alpha checks that require the integrated implementation. Update the [engineering register](../engineering-register.md) with test commands, results and pull requests as work lands.
+The matrix records expected verification and current implementation on main. Statuses mean Not implemented, Partially implemented, Implemented, Verified, or Externally blocked. Verified requires executed acceptance evidence for the stated scope; it does not imply production qualification. Update the [engineering register](../engineering-register.md) with test commands, results and pull requests as work lands.
 
 | Requirement | Implementation boundary | Acceptance evidence |
 | --- | --- | --- |
@@ -38,19 +38,28 @@ The following checks track the [approved Beta requirements](prd.md#beta-approved
 | BETA-09 | Vulnerability workspace and candidate gap associations. | Browser and API import, dedup, asset membership, fixture enrichment, criticality-informed ranking, remediation and visible source freshness. Candidate links do not update approval or readiness. |
 | BETA-10 | GRC and vulnerability full-stack acceptance. | Chromium flow with distinct tenant and review accounts, reference documents and replayable advisories, contribution loss after supersession, negative tenant checks across every store, and local versus hosted test evidence. |
 
-## Verified Beta snapshot, 2026-12-01
+## Current implementation matrix, 2026-12-05
 
-These are review-branch results. No Beta feature has been merged to main or deployed.
+Baseline `afcbfede3ed725035f5c84783545de8faa3c7e87` contains the integrated Beta code. Hosted [main CI 46865424084](https://github.com/laithtak/OrchestraSecAI/actions/runs/46865424084) completed successfully in both API and web jobs. The API job runs PostgreSQL and Redis integration tests, migration rehearsals, and one GRC browser test. The web job runs lint, type checking, and production build. These checks do not qualify real storage, regulatory content, providers, or deployment.
 
-| Requirement | Verified review evidence | Remaining gate |
-| --- | --- | --- |
-| BETA-01 | [PR #28 run 46606235604](https://github.com/laithtak/OrchestraSecAI/actions/runs/46606235604) converged four migration paths to 009; [PR #35 run 46607173604](https://github.com/laithtak/OrchestraSecAI/actions/runs/46607173604) converged them to 010. Main Alpha CI and tag are recorded in the engineering checkpoint. | Review and approved merge of Beta branches. |
-| BETA-02 | [#14](https://github.com/laithtak/OrchestraSecAI/pull/14) and [#27](https://github.com/laithtak/OrchestraSecAI/pull/27) passed hosted synthetic storage/scanner and retention tests. | Live private store and ClamAV qualification [#25](https://github.com/laithtak/OrchestraSecAI/issues/25). |
-| BETA-03 | [#18](https://github.com/laithtak/OrchestraSecAI/pull/18) passed synthetic tenant catalog workflow tests. | Real edition rights and expert review [#26](https://github.com/laithtak/OrchestraSecAI/issues/26). |
-| BETA-04 | [#22](https://github.com/laithtak/OrchestraSecAI/pull/22) and [#19](https://github.com/laithtak/OrchestraSecAI/pull/19) passed hosted pgvector/lexical and synthetic bilingual retrieval tests. [#36 run 46607723791](https://github.com/laithtak/OrchestraSecAI/actions/runs/46607723791) passed language-hint and migration tests. OCR [#37](https://github.com/laithtak/OrchestraSecAI/pull/37) passed local unit and image-only PDF smoke tests; CSV structure [#38](https://github.com/laithtak/OrchestraSecAI/pull/38) passed local unit tests. | Hosted #37/#38, configured embedding generation, DOCX table structure and model-specific evaluation [#30](https://github.com/laithtak/OrchestraSecAI/issues/30). |
-| BETA-05 | [#15](https://github.com/laithtak/OrchestraSecAI/pull/15), [#20](https://github.com/laithtak/OrchestraSecAI/pull/20) and [#21](https://github.com/laithtak/OrchestraSecAI/pull/21) passed hosted gateway, UI and adversarial tests. | Live provider and budget qualification [#25](https://github.com/laithtak/OrchestraSecAI/issues/25). |
-| BETA-06 | [#23](https://github.com/laithtak/OrchestraSecAI/pull/23) passed hosted tenant/citation proposal tests; [#29](https://github.com/laithtak/OrchestraSecAI/pull/29) passed hosted UI checks. | Durable bounded agent workflow and correction path [#31](https://github.com/laithtak/OrchestraSecAI/issues/31). |
-| BETA-07 | [#17](https://github.com/laithtak/OrchestraSecAI/pull/17), [#20](https://github.com/laithtak/OrchestraSecAI/pull/20) and [#29](https://github.com/laithtak/OrchestraSecAI/pull/29) passed hosted web checks. | Configured upload/model browser workflow [#25](https://github.com/laithtak/OrchestraSecAI/issues/25). |
-| BETA-08 | [#19](https://github.com/laithtak/OrchestraSecAI/pull/19) passed synthetic retrieval evaluation and [#21](https://github.com/laithtak/OrchestraSecAI/pull/21) passed adversarial gateway tests. | Per-model measurements and full agent adversarial suite [#30](https://github.com/laithtak/OrchestraSecAI/issues/30), [#31](https://github.com/laithtak/OrchestraSecAI/issues/31). |
-| BETA-09 | [#35 run 46607173604](https://github.com/laithtak/OrchestraSecAI/actions/runs/46607173604) passed 364 API tests and web checks with triage API/UI combined. | Live browser import and remediation workflow. |
-| BETA-10 | [#35 run 46607173604](https://github.com/laithtak/OrchestraSecAI/actions/runs/46607173604) passed the existing GRC browser flow. | End-to-end Beta browser flow with private storage, model fixture and vulnerability triage. |
+| Requirement | Status | Implementation source | Verification and remaining criterion |
+| --- | --- | --- | --- |
+| GRC-01–06, GRC-08 | Verified | `apps/api/src/orchestrasecai/api/v1/grc.py`, `persistence/tables/grc.py`, `domain/grc.py` | `apps/api/tests/integration/test_api_grc.py`, main CI 46865424084. Synthetic catalog and tenant boundaries covered. |
+| GRC-07, GRC-09 | Verified | `apps/web/src/app/grc/page.tsx`, `.github/workflows/ci.yml` | `apps/web/e2e/grc.spec.ts`, main CI 46865424084. Arabic localization requires further product acceptance. |
+| SEC-01 | Verified | `apps/api/src/orchestrasecai/api/v1/targets.py`, `scanner/` | Full API job in main CI 46865424084. Production security review remains a release gate. |
+| VI-01, VI-02 | Verified | `apps/api/src/orchestrasecai/api/v1/vulnerability_imports.py`, `workers/tasks/advisories.py` | `tests/integration/test_vulnerability_imports.py`, `tests/unit/test_advisory_feeds.py`, main CI 46865424084. |
+| BETA-01 | Verified | `apps/api/alembic/versions/`, `.github/workflows/ci.yml` | Four fresh/staged migration paths converged, main CI 46865424084. |
+| BETA-02 | Partially implemented | `apps/api/src/orchestrasecai/api/services/grc_artifacts.py`, `workers/tasks/grc_artifacts.py` | `tests/integration/test_grc_artifacts.py` and main CI 46865424084. Real private storage, ClamAV, backup/restore, and artifact browser run remain #25. |
+| BETA-03 | Externally blocked | `apps/api/src/orchestrasecai/api/v1/grc_catalog.py`, `persistence/tables/grc_catalog.py` | Synthetic catalog tests passed in main CI. Real NCA edition needs source rights and independent review under #26. |
+| BETA-04 | Partially implemented | `apps/api/src/orchestrasecai/api/services/grc_artifacts.py`, `persistence/tables/grc_artifact.py` | `tests/integration/test_grc_retrieval_evaluation.py`, main CI. Configured embedding jobs and DOCX structure remain #30. |
+| BETA-05 | Partially implemented | `apps/api/src/orchestrasecai/ai/grc_gateway/` | `tests/unit/test_grc_gateway_adversarial.py`, main CI. Live provider qualification remains. |
+| BETA-06 | Partially implemented | `apps/api/src/orchestrasecai/api/v1/grc_proposals.py`, `persistence/tables/grc_proposal.py` | `tests/integration/test_grc_proposals.py`, main CI. Durable bounded workflow remains #31. |
+| BETA-07 | Partially implemented | `apps/web/src/components/grc/` | Web build and GRC browser test in main CI. Configured artifact/AI browser flows and Arabic RTL remain. |
+| BETA-08 | Partially implemented | `apps/api/tests/evaluation/`, `tests/integration/test_grc_retrieval_evaluation.py` | Synthetic retrieval evaluation in main CI. Model-specific bilingual accuracy, safety and cost measurements remain. |
+| BETA-09 | Partially implemented | `apps/api/src/orchestrasecai/api/v1/vulnerability_triage.py`, `apps/web/src/components/vulnerabilities/` | `tests/integration/test_vulnerability_triage.py`, main CI. Complete browser acceptance remains #32. |
+| BETA-10 | Partially implemented | `apps/web/e2e/`, `.github/workflows/ci.yml` | GRC browser test in main CI. Combined artifact, AI, vulnerability, risk and report workflow remains. |
+| MVP-RISK-01–02 | Not implemented | Provisional in `docs/product/prd.md` | No enterprise risk register or acceptance workflow. |
+| MVP-REPORT-01–02 | Not implemented | Provisional in `docs/product/prd.md` | Existing technical scan report is separate. Executive GRC and audit exports need implementation. |
+| MVP-POLICY-01, MVP-ASSIST-01, MVP-SCHED-01 | Not implemented | Provisional in `docs/product/prd.md` | Confirm workflow and authority before acceptance. |
+| MVP-ID-01, MVP-OPS-01 | Partially implemented | `apps/api/src/orchestrasecai/security/`, `docker/compose/` | MFA/SSO, production recovery, deployment qualification and security review remain. |
+| MVP-AI-01 | Partially implemented | `apps/api/tests/evaluation/`, `ai/grc_gateway/` | Synthetic cases exist. Full bilingual and model-specific release gates remain unmeasured. |
