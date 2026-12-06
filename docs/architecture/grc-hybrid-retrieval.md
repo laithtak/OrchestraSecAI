@@ -9,3 +9,9 @@ Artifact extraction stores tenant-scoped text chunks. The `008_grc_artifact_vect
 The embedding foreign key cascades when a retained artifact's text chunks are purged. This keeps the retention worker from leaving orphan vectors.
 
 The deterministic one-hot vectors in the integration test are synthetic fixtures. They prove vector storage, retrieval, tenant boundaries, model isolation, and revision invalidation; they make no claim about semantic quality. A production embedding model needs separate quality and adversarial evaluation before activation.
+
+## Configured private embedding increment
+
+The `artifact_embedding` tenant AI route may select one private OpenAI-compatible or vLLM provider from `GRC_AI_PROVIDERS_JSON`. The provider must expose `/embeddings`, return exactly 384 finite, nonzero values, and use a model identity whose provider ID plus model name fits the stored 80-character identifier. External providers, fallback routes, and priced routes are rejected for this increment. Missing configuration leaves the existing lexical retrieval path available.
+
+After extraction marks an artifact ready, ARQ queues one embedding task per artifact. Each task handles one current chunk, charges a conservative byte-based token estimate against the tenant's daily Redis budget, persists a vector under `provider@model`, and queues the next chunk. Failed calls leave no partial vector and ARQ applies bounded retries. An operator can requeue `embed_grc_artifact_task` with a string artifact UUID after repairing a provider outage. Existing embeddings remain tied to the original model identity. Automatic backfill, full model-change reprocessing, commercial provider pricing and model-specific quality measurements remain release work.
