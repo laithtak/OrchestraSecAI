@@ -68,11 +68,14 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
             output = grc_proposals.ModelProposal.model_validate({
                 "recommendation": "needs_review",
                 "rationale": "Confirm access review with an authorized person.",
+                "missing_evidence": ["Reviewer confirmation"],
+                "contradictory_evidence": ["Prior review was incomplete"],
+                "uncertainty": "The assessment remains advisory.",
                 "citations": [{"artifact_id": self.output_artifact, "ordinal": 0}],
             })
             return SimpleNamespace(
                 output=output, provider_id="synthetic", model="fixture-v1",
-                prompt_version="grc-cited-proposal-v1", synthetic=True,
+                prompt_version="grc-cited-proposal-v2", synthetic=True,
             )
 
     fake = FakeGateway()
@@ -86,6 +89,9 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
     assert proposal["citations"][0]["evidence_revision_id"] == str(revision_id)
     assert proposal["synthetic"] is True
     assert proposal["status"] == "succeeded"
+    assert proposal["missing_evidence"] == ["Reviewer confirmation"]
+    assert proposal["contradictory_evidence"] == ["Prior review was incomplete"]
+    assert proposal["uncertainty"] == "The assessment remains advisory."
     async with db_factory() as db:
         assert await db.scalar(select(GrcProposal.id).where(GrcProposal.id == UUID(proposal["id"])))
         assert await db.scalar(select(GrcConclusion.id).where(
@@ -94,9 +100,28 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
 
     own = await client.get(f"{path}/proposals/{proposal['id']}", headers=author)
     assert own.status_code == 200
+    async with db_factory() as db:
+        older = await db.get(GrcProposal, UUID(proposal["id"]))
+        historical_id = uuid4()
+        db.add(GrcProposal(
+            id=historical_id, org_id=older.org_id, assessment_id=older.assessment_id,
+            version_id=older.version_id, control_id=older.control_id,
+            requested_by=older.requested_by, query=older.query, status="succeeded",
+            finished_at=datetime.now(UTC), provider_id=older.provider_id,
+            model=older.model, prompt_version="grc-cited-proposal-v1",
+            result={key: value for key, value in older.result.items() if key not in {
+                "missing_evidence", "contradictory_evidence", "uncertainty",
+            }},
+        ))
+        await db.commit()
+    historical = await client.get(f"{path}/proposals/{historical_id}", headers=author)
+    assert historical.status_code == 200
+    assert historical.json()["missing_evidence"] == []
+    assert historical.json()["contradictory_evidence"] == []
+    assert historical.json()["uncertainty"] is None
     listing = await client.get(f"{path}/proposals", headers=author)
     assert listing.status_code == 200
-    assert listing.json()[0]["id"] == proposal["id"]
+    assert proposal["id"] in {item["id"] for item in listing.json()}
     other = await client.get(f"{path}/proposals/{proposal['id']}", headers=tenant_b.headers())
     assert other.status_code == 404
     assert (await client.get(f"{path}/proposals", headers=tenant_b.headers())).status_code == 404
