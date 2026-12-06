@@ -14,6 +14,10 @@ from orchestrasecai.workers.tasks.grc_artifacts import (
     purge_grc_artifact_task,
     reconcile_grc_upload_intent_task,
 )
+from orchestrasecai.workers.tasks.grc_proposals import (
+    reconcile_grc_proposal_jobs_task,
+    run_grc_proposal_task,
+)
 from orchestrasecai.workers.tasks.scan import reap_stale_scans_task, run_agent_scan_task
 
 settings = get_settings()
@@ -44,8 +48,11 @@ async def on_job_end(ctx):
 class WorkerSettings:
     timezone = UTC
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    functions = (run_agent_scan_task, run_ai_analysis_task)
-    cron_jobs = (cron(reap_stale_scans_task, second=0, run_at_startup=True, unique=True),)
+    functions = (run_agent_scan_task, run_ai_analysis_task, run_grc_proposal_task)
+    cron_jobs = (
+        cron(reap_stale_scans_task, second=0, run_at_startup=True, unique=True),
+        cron(reconcile_grc_proposal_jobs_task, second=30, run_at_startup=True, unique=True),
+    )
     if settings.advisory_refresh_enabled:
         cron_jobs += (
             cron(

@@ -1,10 +1,13 @@
 """Cited, advisory-only assessment proposals from current tenant evidence."""
 
 import json
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
+from arq import create_pool
+from arq.connections import RedisSettings
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi import Query as QueryParam
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -34,6 +37,8 @@ from orchestrasecai.api.services.grc import (
     load_control,
 )
 from orchestrasecai.api.services.grc_artifacts import search_artifacts
+from orchestrasecai.config import get_settings
+from orchestrasecai.observability.logging import get_logger
 from orchestrasecai.persistence.session import get_db
 from orchestrasecai.persistence.tables.core import UserRole
 from orchestrasecai.persistence.tables.grc_artifact import GrcArtifact
@@ -42,6 +47,7 @@ from orchestrasecai.security.grc_permissions import ASSESSMENTS_READ, CONCLUSION
 from orchestrasecai.security.rbac import require_permission
 
 router = APIRouter(prefix="/grc/assessments/{assessment_id}", tags=["grc proposals"])
+logger = get_logger(__name__)
 DB = Annotated[AsyncSession, Depends(get_db)]
 Writer = Annotated[UserOut, Depends(require_perm(CONCLUSIONS_WRITE))]
 Reader = Annotated[UserOut, Depends(require_perm(ASSESSMENTS_READ))]
@@ -99,6 +105,20 @@ class ProposalSummary(Strict):
     created_at: datetime
     recommendation: str
     synthetic: bool
+
+
+class ProposalJobOut(Strict):
+    id: UUID
+    status: str
+    attempts: int
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    error_code: str | None
+
+
+def _job_out(record: GrcProposal) -> ProposalJobOut:
+    return ProposalJobOut.model_validate(record, from_attributes=True)
 
 
 def proposal_gateway(request: Request) -> Gateway:
@@ -161,13 +181,19 @@ async def _out(db: AsyncSession, record: GrcProposal) -> ProposalOut:
     )
 
 
-@router.post("/controls/{control_id}/proposals", status_code=201)
-async def propose(
-    assessment_id: UUID, control_id: UUID, body: ProposalIn, request: Request, db: DB, user: Writer
-) -> ProposalOut:
+async def generate_proposal(
+    assessment_id: UUID,
+    control_id: UUID,
+    query: str,
+    db: AsyncSession,
+    user: UserOut,
+    gateway: Gateway | Callable[[], Gateway],
+    reload_actor: Callable[[AsyncSession], Awaitable[UserOut]],
+    queued: tuple[UUID, UUID] | None = None,
+) -> GrcProposal:
     context = await load_assessment(db, user.org_id, assessment_id)
     control = await load_control(db, context.version.id, control_id)
-    candidates = await search_artifacts(db, context.assessment, body.query, 8)
+    candidates = await search_artifacts(db, context.assessment, query, 8)
     if not candidates:
         raise HTTPException(409, "No current extracted evidence matches this query")
     offered = {(row["artifact_id"], row["ordinal"]): row for row in candidates}
@@ -190,13 +216,13 @@ async def propose(
     ]
     prompt = json.dumps(
         {"control": {"code": control.code, "title": control.title, "description": control.description},
-         "query": body.query, "sources": source},
+         "query": query, "sources": source},
         ensure_ascii=False,
     )
     await db.rollback()  # Never hold an assessment lock or DB connection during inference.
-    gateway = proposal_gateway(request)
+    active_gateway = gateway() if callable(gateway) else gateway
     try:
-        generation = await gateway.generate(
+        generation = await active_gateway.generate(
             org_id=user.org_id,
             use_case="assessment_proposal",
             classification=DataClassification.RESTRICTED,
@@ -227,7 +253,7 @@ async def propose(
     except (BudgetUnavailable, GatewayPolicyError, ProviderUnavailable, InvalidProviderOutput):
         raise HTTPException(503, "Evidence proposal inference is unavailable") from None
 
-    actor = await get_current_user(request, db)
+    actor = await reload_actor(db)
     require_permission(UserRole(actor.role), CONCLUSIONS_WRITE)
     if actor.org_id != user.org_id:
         raise HTTPException(404, "Assessment not found")
@@ -258,37 +284,132 @@ async def propose(
             "section": row["section"],
             "excerpt": row["text"][:300],
         })
-    record = GrcProposal(
-        org_id=actor.org_id,
-        assessment_id=assessment_id,
-        version_id=context.version.id,
-        control_id=control_id,
-        requested_by=actor.id,
-        query=body.query,
-        status="succeeded",
-        finished_at=datetime.now(UTC),
-        result={
-            "recommendation": generation.output.recommendation,
-            "rationale": generation.output.rationale,
-            "missing_evidence": generation.output.missing_evidence,
-            "contradictory_evidence": generation.output.contradictory_evidence,
-            "uncertainty": generation.output.uncertainty,
-            "citations": cited_rows,
-            "synthetic": generation.synthetic,
-        },
-        provider_id=generation.provider_id,
-        model=generation.model,
-        prompt_version=generation.prompt_version,
-    )
-    db.add(record)
+    result = {
+        "recommendation": generation.output.recommendation,
+        "rationale": generation.output.rationale,
+        "missing_evidence": generation.output.missing_evidence,
+        "contradictory_evidence": generation.output.contradictory_evidence,
+        "uncertainty": generation.output.uncertainty,
+        "citations": cited_rows,
+        "synthetic": generation.synthetic,
+    }
+    if queued is None:
+        record = GrcProposal(
+            org_id=actor.org_id,
+            assessment_id=assessment_id,
+            version_id=context.version.id,
+            control_id=control_id,
+            requested_by=actor.id,
+            query=query,
+        )
+        db.add(record)
+    else:
+        record = await db.scalar(
+            select(GrcProposal).where(
+                GrcProposal.id == queued[0],
+                GrcProposal.org_id == actor.org_id,
+                GrcProposal.status == "running",
+                GrcProposal.lease_token == queued[1],
+            ).with_for_update()
+        )
+        if record is None:
+            raise HTTPException(409, "Proposal job changed during inference")
+    record.status = "succeeded"
+    record.finished_at = datetime.now(UTC)
+    record.lease_token = None
+    record.lease_until = None
+    record.result = result
+    record.provider_id = generation.provider_id
+    record.model = generation.model
+    record.prompt_version = generation.prompt_version
     await db.flush()
     await log_audit(
         db, actor.org_id, actor.id, "grc.proposal.create", "grc_proposal", str(record.id),
         metadata={"provider_id": generation.provider_id, "citation_count": len(cited_rows)},
     )
+    return record
+
+
+@router.post("/controls/{control_id}/proposals", status_code=201)
+async def propose(
+    assessment_id: UUID, control_id: UUID, body: ProposalIn, request: Request, db: DB, user: Writer
+) -> ProposalOut:
+    async def reload_actor(session: AsyncSession) -> UserOut:
+        return await get_current_user(request, session)
+
+    record = await generate_proposal(
+        assessment_id, control_id, body.query, db, user,
+        lambda: proposal_gateway(request), reload_actor,
+    )
     response = await _out(db, record)
     await db.commit()
     return response
+
+
+@router.post("/controls/{control_id}/proposal-jobs", status_code=202)
+async def submit_proposal_job(
+    assessment_id: UUID, control_id: UUID, body: ProposalIn, db: DB, user: Writer
+) -> ProposalJobOut:
+    context = await load_assessment(db, user.org_id, assessment_id)
+    await load_control(db, context.version.id, control_id)
+    record = GrcProposal(
+        org_id=user.org_id, assessment_id=assessment_id, version_id=context.version.id,
+        control_id=control_id, requested_by=user.id, query=body.query, status="queued",
+    )
+    db.add(record)
+    await db.flush()
+    await log_audit(
+        db, user.org_id, user.id, "grc.proposal.queue", "grc_proposal", str(record.id)
+    )
+    response = _job_out(record)
+    await db.commit()
+    try:
+        pool = await create_pool(RedisSettings.from_dsn(get_settings().redis_url))
+        try:
+            await pool.enqueue_job("run_grc_proposal_task", str(record.id), _job_id=f"grc:{record.id}:1")
+        finally:
+            await pool.aclose()
+    except Exception as error:  # noqa: BLE001 - committed queue row is recovered by worker cron
+        logger.warning("proposal_enqueue_deferred", error_type=type(error).__name__)
+    return response
+
+
+@router.get("/proposal-jobs/{job_id}")
+async def get_proposal_job(
+    assessment_id: UUID, job_id: UUID, db: DB, user: Reader
+) -> ProposalJobOut:
+    await load_assessment(db, user.org_id, assessment_id)
+    record = await db.scalar(select(GrcProposal).where(
+        GrcProposal.id == job_id, GrcProposal.org_id == user.org_id,
+        GrcProposal.assessment_id == assessment_id,
+    ))
+    if record is None:
+        raise HTTPException(404, "Proposal job not found")
+    return _job_out(record)
+
+
+@router.post("/proposal-jobs/{job_id}/cancel")
+async def cancel_proposal_job(
+    assessment_id: UUID, job_id: UUID, db: DB, user: Writer
+) -> ProposalJobOut:
+    await load_assessment(db, user.org_id, assessment_id)
+    record = await db.scalar(select(GrcProposal).where(
+        GrcProposal.id == job_id, GrcProposal.org_id == user.org_id,
+        GrcProposal.assessment_id == assessment_id,
+    ).with_for_update())
+    if record is None:
+        raise HTTPException(404, "Proposal job not found")
+    if record.status not in {"queued", "running"}:
+        raise HTTPException(409, "Proposal job has already finished")
+    record.status = "cancelled"
+    record.finished_at = datetime.now(UTC)
+    record.lease_token = None
+    record.lease_until = None
+    await log_audit(
+        db, user.org_id, user.id, "grc.proposal.cancel", "grc_proposal", str(record.id)
+    )
+    await db.flush()
+    return _job_out(record)
 
 
 @router.get("/proposals/{proposal_id}")
