@@ -1,6 +1,6 @@
 from datetime import UTC
 
-from arq import cron
+from arq import cron, func
 from arq.connections import RedisSettings
 
 from orchestrasecai.config import get_settings
@@ -48,7 +48,11 @@ async def on_job_end(ctx):
 class WorkerSettings:
     timezone = UTC
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    functions = (run_agent_scan_task, run_ai_analysis_task, run_grc_proposal_task)
+    functions = (
+        run_agent_scan_task,
+        run_ai_analysis_task,
+        func(run_grc_proposal_task, timeout=120, max_tries=1),
+    )
     cron_jobs = (
         cron(reap_stale_scans_task, second=0, run_at_startup=True, unique=True),
         cron(reconcile_grc_proposal_jobs_task, second=30, run_at_startup=True, unique=True),
