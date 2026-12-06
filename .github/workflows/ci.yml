@@ -85,6 +85,9 @@ jobs:
           GRC_ARTIFACT_S3_ENDPOINT: http://127.0.0.1:59003
           GRC_ARTIFACT_CLAMD_SOCKET: /tmp/osc-artifact-clam/clamd.sock
         run: |
+          set -Eeuo pipefail
+          phase="initialize"
+          trap 'status=$?; echo "::error title=Evidence CI phase failed::$phase exited $status"' ERR
           OSC_GRC_DEMO_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
           echo "::add-mask::$OSC_GRC_DEMO_PASSWORD"
           export OSC_GRC_DEMO_PASSWORD
@@ -92,18 +95,31 @@ jobs:
           export GRC_E2E_REVIEWER_PASSWORD="$OSC_GRC_DEMO_PASSWORD"
           export GRC_E2E_OTHER_PASSWORD="$OSC_GRC_DEMO_PASSWORD"
 
+          phase="prepare artifact services"
           bash scripts/prepare_artifact_e2e.sh
+          phase="verify artifact services"
           python scripts/verify_artifact_services.py
+          phase="seed GRC accounts"
           python scripts/seed_grc_demo.py
           uvicorn orchestrasecai.main:app --host 127.0.0.1 --port 58001 &
           api_pid=$!
           arq orchestrasecai.workers.settings.WorkerSettings &
           worker_pid=$!
           trap 'kill "$api_pid" "$worker_pid" 2>/dev/null || true' EXIT
+          phase="API health"
           curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused \
             "$GRC_E2E_API_URL/api/v1/health" >/dev/null
+          phase="GRC browser"
           npm --prefix ../web run test:e2e
+          phase="artifact browser"
           npm --prefix ../web run test:e2e:artifacts
+      - name: Preserve failed browser artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-browser-failure
+          path: apps/web/test-results
+          if-no-files-found: ignore
 
   web:
     runs-on: ubuntu-latest
