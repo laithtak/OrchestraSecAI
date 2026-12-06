@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const webPort = process.env.GRC_E2E_WEB_PORT ?? "53100";
-if (!/^[1-9][0-9]{1,4}$/.test(webPort) || Number(webPort) > 65535) {
+if (!/^[1-9][0-9]{0,4}$/.test(webPort) || Number(webPort) > 65535) {
   throw new Error("GRC_E2E_WEB_PORT must be a valid TCP port.");
 }
 const webOrigin = `http://127.0.0.1:${webPort}`;

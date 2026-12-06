@@ -63,7 +63,7 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Verify the GRC browser workflow
+      - name: Verify the GRC and evidence artifact browser workflows
         env:
           DATABASE_URL: postgresql+asyncpg://orchestrasec:orchestrasec@127.0.0.1:5432/orchestrasecai
           DATABASE_URL_SYNC: postgresql://orchestrasec:orchestrasec@127.0.0.1:5432/orchestrasecai
@@ -79,6 +79,11 @@ jobs:
           GRC_E2E_AUTHOR_EMAIL: grc-author@orchestra.example
           GRC_E2E_REVIEWER_EMAIL: grc-reviewer@orchestra.example
           GRC_E2E_OTHER_EMAIL: grc-outsider@orchestra.example
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          GRC_ARTIFACT_BUCKET: osc-synthetic-evidence
+          GRC_ARTIFACT_S3_ENDPOINT: http://127.0.0.1:59003
+          GRC_ARTIFACT_CLAMD_SOCKET: /tmp/osc-artifact-clam/clamd.sock
         run: |
           OSC_GRC_DEMO_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
           echo "::add-mask::$OSC_GRC_DEMO_PASSWORD"
@@ -87,15 +92,20 @@ jobs:
           export GRC_E2E_REVIEWER_PASSWORD="$OSC_GRC_DEMO_PASSWORD"
           export GRC_E2E_OTHER_PASSWORD="$OSC_GRC_DEMO_PASSWORD"
 
+          bash scripts/prepare_artifact_e2e.sh
+          python scripts/verify_artifact_services.py
           python scripts/seed_grc_demo.py
           uvicorn orchestrasecai.main:app --host 127.0.0.1 --port 58001 &
           api_pid=$!
-          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          arq orchestrasecai.workers.settings.WorkerSettings &
+          worker_pid=$!
+          trap 'kill "$api_pid" "$worker_pid" 2>/dev/null || true' EXIT
           curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused \
             "$GRC_E2E_API_URL/api/v1/health" >/dev/null
           npm --prefix ../web run test:e2e
           python scripts/seed_vulnerability_e2e.py
           npm --prefix ../web run test:e2e:vulnerability
+          npm --prefix ../web run test:e2e:artifacts
 
   web:
     runs-on: ubuntu-latest

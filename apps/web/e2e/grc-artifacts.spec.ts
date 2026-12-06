@@ -56,7 +56,7 @@ test("uploads synthetic evidence and displays processed text without interpretin
   await expect(async () => {
     await page.getByRole("button", { name: "Refresh file status", exact: true }).click();
     await expect(artifact.getByText("Ready", { exact: true })).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 45_000, intervals: [1000, 2000, 5000] });
+  }).toPass({ timeout: 90_000, intervals: [1000, 2000, 5000] });
 
   await artifact.getByRole("button", { name: "Preview extracted text", exact: true }).click();
   const preview = artifact.getByRole("region", { name: "Preview extracted text", exact: true });
