@@ -1,6 +1,6 @@
 # OrchestraSecAI product requirements
 
-The Alpha and Beta assignments define the requirements in their respective **Approved requirements** sections. The original complete PRD was unavailable in the inspected repository history. The GCC pilot roadmap supplies the context for items marked **Provisional**. The acceptance checks for each requirement live in the [requirements traceability matrix](requirements-traceability.md). [GCC pilot roadmap](https://github.com/laithtak/OrchestraSecAI/blob/chore/aegentra-claude-autonomy/docs/product/roadmap.md)
+The Alpha and Beta assignments define the requirements in their respective **Approved requirements** sections. The original complete PRD was unavailable in the inspected repository history. The GCC pilot roadmap and the December 2026 MVP completion assignment supply context for items marked **Provisional**. Their scope and acceptance need product review. The [requirements traceability matrix](requirements-traceability.md) records current implementation and verification.
 
 ## Product outcome
 
@@ -57,6 +57,23 @@ The commercial MVP combines GRC and vulnerability intelligence in the existing a
 - Use current services wherever feasible and introduce storage or processing dependencies only to meet the approved document requirements. Model compatibility, qualification and observed cost are distinct.
 
 ## Provisional requirements and open product decisions
+
+The following reconstructed commercial MVP requirements are provisional. The engineering team may implement small reviewable slices, but the product owner must confirm policy, authority, and release criteria before representing them as approved product commitments.
+
+| ID | Provisional requirement | Acceptance to confirm |
+| --- | --- | --- |
+| MVP-RISK-01 | Enterprise risk register with organization, asset, assessment and control associations. | Identify risk owner, likelihood, impact, inherent and residual score, treatment, due date, history and tenant boundary. Confirm scoring scale and thresholds. |
+| MVP-RISK-02 | Explicit risk acceptance. | Only designated business authority can accept a risk, with rationale, expiry, revocation and audit history. Confirm delegation and separation of duties. |
+| MVP-REPORT-01 | Executive compliance dashboard. | Derive readiness, coverage, gaps, risk exposure and vulnerability remediation from persisted versioned records with as-of timestamps. Confirm denominator and aggregation policy. |
+| MVP-REPORT-02 | Audit-ready evidence and assessment exports. | Export versioned assessment results and evidence provenance manifests in CSV and PDF where appropriate. Preserve source hashes, revision, reviewer and missing-evidence labels. Confirm signing and retention. |
+| MVP-POLICY-01 | Organization policy management. | Version policies, ownership, approval and review dates and link them to applicable controls. Confirm whether document authoring or import is in scope. |
+| MVP-ASSIST-01 | Cited compliance assistant. | Answer only within authorized, current tenant and framework material, show sources and uncertainty, and abstain when evidence is insufficient. Confirm approved use cases and review path. |
+| MVP-SCHED-01 | Scheduled reassessment. | Record an approved schedule, trigger bounded reassessment jobs, notify owners and retain run history. Confirm cadence and notification channels. |
+| MVP-ID-01 | Enterprise identity and security. | Confirm MFA, OIDC/SSO, role provisioning, session controls, audit integrity, secrets, isolation and incident procedures for both deployment modes. |
+| MVP-OPS-01 | SaaS and customer-managed operations. | Document residency, backup/restore, recovery objectives, deployment, upgrades, rollback, monitoring and cost within the operating budget. Confirm region and objectives. |
+| MVP-AI-01 | AI quality and security gates. | Version data and prompts, measure mapping/citation/assessment accuracy, abstention, validity, latency, cost and adversarial isolation in English and Arabic. Confirm thresholds and independent review. |
+
+The completion assignment proposes provisional release gates of mapping precision at least 90%, mapping recall at least 85%, citation precision at least 95%, reviewer agreement at least 90%, structured output validity at least 99.5% after bounded retries, unsupported regulatory claims at most 2%, and zero unauthorized execution or cross-tenant leakage. These thresholds need a reviewed dataset, sample-size policy, model versions and qualified regulatory assessment before release decisions use them.
 
 | Area | Roadmap context | Decision needed |
 | --- | --- | --- |
