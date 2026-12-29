@@ -136,3 +136,29 @@ test("records a conclusion, approves it with a different user, and invalidates i
     await Promise.all([author.close(), reviewer.close(), outsider.close()]);
   }
 });
+
+test("registers an owned risk and reads persisted server scores", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(process.env.GRC_E2E_AUTHOR_EMAIL!);
+  await page.getByLabel("Password").fill(process.env.GRC_E2E_AUTHOR_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/grc");
+  const register = page.getByText("Organization risk register", { exact: true });
+  await register.click();
+  const title = "Backup review " + Date.now();
+  await page.getByLabel("Risk title").fill(title);
+  await page.getByLabel("Risk description").fill("Synthetic recovery delay");
+  await page.getByLabel("Risk treatment").fill("Schedule a restore drill");
+  for (const [name, value] of Object.entries({
+    "Likelihood": "4", "Impact": "5", "Residual likelihood": "2", "Residual impact": "3",
+  })) {
+    await page.getByRole("combobox", { name, exact: true }).selectOption(value);
+  }
+  await page.getByRole("button", { name: "Register risk with me as owner" }).click();
+  const record = page.getByRole("listitem").filter({ hasText: title });
+  await expect(record).toContainText("Inherent risk 20/25");
+  await page.reload();
+  await register.click();
+  await expect(record).toContainText("Residual risk 6/25");
+});
