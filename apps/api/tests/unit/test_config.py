@@ -208,3 +208,39 @@ def test_api_and_worker_accept_valid_production_configuration(module_name, tmp_p
     )
 
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://app.example",
+        "https://*.example",
+        "https://app.example/path",
+        "https://secret@app.example",
+        "https://app.example:99999",
+        "https://[",
+        "null",
+    ],
+)
+def test_production_origin_validation(origin):
+    with pytest.raises(ProductionConfigurationError, match="CORS_ORIGINS") as error:
+        validate_production_safety(production_settings(cors_origins=origin))
+    assert origin not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("jwt_secret", " " * 64),
+        ("jwt_access_expire_minutes", 0),
+        ("active_probes_allowed", True),
+        ("trusted_proxy_depth", -1),
+        ("scan_heartbeat_seconds", 0),
+        ("scan_max_response_bytes", -1),
+        ("agent_max_iterations", 0),
+        ("worker_concurrency", 0),
+    ],
+)
+def test_production_rejects_invalid_limits(field, value):
+    with pytest.raises(ProductionConfigurationError, match=field.upper()):
+        validate_production_safety(production_settings(**{field: value}))
