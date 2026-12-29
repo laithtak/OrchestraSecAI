@@ -6,14 +6,12 @@
 
 AI-assisted GRC and vulnerability-intelligence platform built on an authorized, passive-by-default
 web security scanner. It is a modular monolith with a FastAPI API, ARQ workers, PostgreSQL (with
-pgvector), Redis and a Next.js UI. Inference goes through a tenant-scoped, model-agnostic gateway.
+pgvector), Redis and a Next.js UI. GRC inference uses a tenant-scoped gateway. Report enrichment uses a separate inference client.
 Deterministic reports and a mock AI mode keep it usable with no model at all.
 
-> **Status:** Alpha is tagged `v0.2.0-alpha`. The Beta work (evidence artifacts, catalog
-> governance, model gateway, cited proposals, hybrid retrieval, vulnerability triage, OCR) is
-> merged on `main`. It has passed CI only against synthetic fixtures. It is not yet qualified
-> against live object storage, ClamAV, model providers or licensed regulatory content. See
-> [`docs/engineering-checkpoint.md`](docs/engineering-checkpoint.md).
+> **Release status** · Synthetic review environment. The evidence workflow has passed
+> [CI with disposable infrastructure](https://github.com/laithtak/OrchestraSecAI/actions/runs/52579329447).
+> See [release gates](docs/engineering-checkpoint.md) before using customer data.
 
 ## What it does
 
@@ -21,6 +19,7 @@ Deterministic reports and a mock AI mode keep it usable with no model at all.
 |------|--------------|
 | **Passive scanning** | DNS TXT ownership verification, exact-host scope, SSRF-safe egress, durable scan lifecycle, header/cookie/TLS/disclosure checks, deterministic reports with optional AI enrichment |
 | **GRC assessments** | Versioned frameworks and controls, assessments, evidence revisions with expiry, separate author and reviewer, readiness and remediation |
+| **Risk register** | Organization-scoped risk records, version history, residual and inherent scores, treatment and expiring owner acceptance through the API |
 | **Regulatory catalog** | Tenant-scoped catalog drafts, comparison with published versions, immutable publication |
 | **Evidence artifacts** | Upload to private S3-compatible storage with SHA-256 hashing, ClamAV malware scanning before acceptance, resource-limited extraction (PDF, DOCX, TXT, CSV), optional local OCR, retention and purge, orphan reconciliation |
 | **Retrieval** | Tenant- and revision-scoped PostgreSQL full-text search, optional pgvector hybrid ranking, page/section provenance for citations, English/Arabic language hints |
@@ -171,7 +170,10 @@ Production mode refuses to start unless all of the following are true:
 - `DATABASE_URL` and `DATABASE_URL_SYNC` do not use the published development credentials.
 - `SEED_ENABLED=false` prevents automatic creation of the development owner account.
 - `MOCK_AI=false` uses a real OpenAI-compatible inference endpoint.
-- `CORS_ORIGINS` contains only explicit origins, not `*`.
+- `CORS_ORIGINS` is empty or contains explicit HTTPS origins with no path, credentials or wildcard.
+- `ACTIVE_PROBES_ALLOWED=false` keeps production passive.
+- Token lifetimes, worker concurrency, rate limits and request budgets are positive.
+- `TRUSTED_PROXY_DEPTH` is nonnegative. Match the actual trusted proxy chain.
 - `RATE_LIMIT_FAIL_OPEN=false` preserves rate limits when Redis is unavailable.
 
 Production validation is shared by the API, worker, and other processes that load application
@@ -224,8 +226,8 @@ settings. Invalid configuration stops the process before it serves requests or e
 ## Tests
 
 ```bash
-cd apps/api && ruff check src tests && pytest
-cd apps/web && npm run lint && npm run build
+(cd apps/api && ruff check . && ruff format --check . && alembic upgrade head && pytest -q)
+(cd apps/web && npm ci && npm run lint && npm run typecheck && npm run build)
 ```
 
 `tests/integration` runs against PostgreSQL (after `alembic upgrade head`) using the

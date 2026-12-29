@@ -75,6 +75,7 @@ jobs:
           OTEL_ENABLED: "false"
           RATE_LIMIT_REQUESTS_PER_MINUTE: "1000"
           CORS_ORIGINS: http://127.0.0.1:53100
+          GRC_AI_DEMO: "true"
           GRC_E2E_API_URL: http://127.0.0.1:58001
           GRC_E2E_AUTHOR_EMAIL: grc-author@orchestra.example
           GRC_E2E_REVIEWER_EMAIL: grc-reviewer@orchestra.example
@@ -127,6 +128,8 @@ jobs:
             "$GRC_E2E_API_URL/api/v1/health" >/dev/null
           phase="GRC browser"
           npm --prefix ../web run test:e2e
+          phase="model settings browser"
+          npm --prefix ../web run test:e2e:ai
           phase="vulnerability browser"
           python scripts/seed_vulnerability_e2e.py
           npm --prefix ../web run test:e2e:vulnerability
