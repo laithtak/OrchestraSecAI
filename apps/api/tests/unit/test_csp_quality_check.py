@@ -35,7 +35,9 @@ async def test_wildcard_source_is_medium():
 async def test_missing_key_directives_reported():
     page = make_page(headers={"Content-Security-Policy": "script-src 'self'"})
     findings = await CspQualityCheck().run(page_ctx(page))
-    missing = {f.location["directive"] for f in findings if f.plugin_id == "csp_quality.missing_directive"}
+    missing = {
+        f.location["directive"] for f in findings if f.plugin_id == "csp_quality.missing_directive"
+    }
     assert {"default-src", "object-src", "base-uri"} <= missing
 
 

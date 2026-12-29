@@ -43,9 +43,7 @@ class PocGenerator:
         r = await db.execute(
             select(FindingEvidence).where(FindingEvidence.finding_id == finding_id)
         )
-        evidence = [
-            {"type": e.evidence_type, "payload": e.payload} for e in r.scalars().all()
-        ]
+        evidence = [{"type": e.evidence_type, "payload": e.payload} for e in r.scalars().all()]
 
         system = (
             "You generate safe reproduction steps for security findings. "

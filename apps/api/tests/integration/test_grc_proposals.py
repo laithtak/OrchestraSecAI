@@ -29,39 +29,54 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
     client, _ = api
     author = tenant_a.headers("analyst")
     framework = (await client.get(f"{BASE}/frameworks", headers=author)).json()["items"][0]
-    version = (await client.get(
-        f"{BASE}/frameworks/{framework['id']}/versions", headers=author
-    )).json()["items"][0]["id"]
+    version = (
+        await client.get(f"{BASE}/frameworks/{framework['id']}/versions", headers=author)
+    ).json()["items"][0]["id"]
     assessment = await client.post(
-        f"{BASE}/assessments", headers=author,
+        f"{BASE}/assessments",
+        headers=author,
         json={"title": "Proposal fixture", "version_id": version},
     )
     assert assessment.status_code == 201, assessment.text
     path = f"{BASE}/assessments/{assessment.json()['id']}"
     control = (await client.get(f"{path}/controls", headers=author)).json()["items"][0]
     evidence = await client.post(
-        f"{path}/evidence", headers=author,
+        f"{path}/evidence",
+        headers=author,
         json={"title": "Access review", "source": "fixture", "description": "Synthetic"},
     )
     assert evidence.status_code == 201, evidence.text
     artifact_id = uuid4()
     revision_id = UUID(evidence.json()["current_revision"]["id"])
     async with db_factory() as db:
-        db.add(GrcArtifact(
-            id=artifact_id, org_id=tenant_a.org_id,
-            assessment_id=UUID(assessment.json()["id"]),
-            evidence_id=UUID(evidence.json()["id"]),
-            evidence_revision_id=revision_id, filename="synthetic.txt",
-            media_type="text/plain", size_bytes=12,
-            sha256=sha256(b"synthetic").hexdigest(), classification="restricted",
-            status="ready", attempts=1,
-            purge_after=datetime.now(UTC) + timedelta(days=365),
-        ))
-        db.add(GrcArtifactChunk(
-            artifact_id=artifact_id, org_id=tenant_a.org_id,
-            assessment_id=UUID(assessment.json()["id"]), ordinal=0,
-            page=None, section="Access review", content="Quarterly access review completed.",
-        ))
+        db.add(
+            GrcArtifact(
+                id=artifact_id,
+                org_id=tenant_a.org_id,
+                assessment_id=UUID(assessment.json()["id"]),
+                evidence_id=UUID(evidence.json()["id"]),
+                evidence_revision_id=revision_id,
+                filename="synthetic.txt",
+                media_type="text/plain",
+                size_bytes=12,
+                sha256=sha256(b"synthetic").hexdigest(),
+                classification="restricted",
+                status="ready",
+                attempts=1,
+                purge_after=datetime.now(UTC) + timedelta(days=365),
+            )
+        )
+        db.add(
+            GrcArtifactChunk(
+                artifact_id=artifact_id,
+                org_id=tenant_a.org_id,
+                assessment_id=UUID(assessment.json()["id"]),
+                ordinal=0,
+                page=None,
+                section="Access review",
+                content="Quarterly access review completed.",
+            )
+        )
         await db.commit()
 
     class FakeGateway:
@@ -71,17 +86,22 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
             assert kwargs["classification"].value == "restricted"
             assert kwargs["use_case"] == "assessment_proposal"
             assert str(artifact_id) in kwargs["user"]
-            output = grc_proposals.ModelProposal.model_validate({
-                "recommendation": "needs_review",
-                "rationale": "Confirm access review with an authorized person.",
-                "missing_evidence": ["Reviewer confirmation"],
-                "contradictory_evidence": ["Prior review was incomplete"],
-                "uncertainty": "The assessment remains advisory.",
-                "citations": [{"artifact_id": self.output_artifact, "ordinal": 0}],
-            })
+            output = grc_proposals.ModelProposal.model_validate(
+                {
+                    "recommendation": "needs_review",
+                    "rationale": "Confirm access review with an authorized person.",
+                    "missing_evidence": ["Reviewer confirmation"],
+                    "contradictory_evidence": ["Prior review was incomplete"],
+                    "uncertainty": "The assessment remains advisory.",
+                    "citations": [{"artifact_id": self.output_artifact, "ordinal": 0}],
+                }
+            )
             return SimpleNamespace(
-                output=output, provider_id="synthetic", model="fixture-v1",
-                prompt_version="grc-cited-proposal-v2", synthetic=True,
+                output=output,
+                provider_id="synthetic",
+                model="fixture-v1",
+                prompt_version="grc-cited-proposal-v2",
+                synthetic=True,
             )
 
     fake = FakeGateway()
@@ -100,12 +120,18 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
     assert proposal["uncertainty"] == "The assessment remains advisory."
     async with db_factory() as db:
         assert await db.scalar(select(GrcProposal.id).where(GrcProposal.id == UUID(proposal["id"])))
-        assert await db.scalar(select(GrcConclusion.id).where(
-            GrcConclusion.assessment_id == UUID(assessment.json()["id"])
-        )) is None
+        assert (
+            await db.scalar(
+                select(GrcConclusion.id).where(
+                    GrcConclusion.assessment_id == UUID(assessment.json()["id"])
+                )
+            )
+            is None
+        )
 
     own = await client.get(f"{path}/proposals/{proposal['id']}", headers=author)
     assert own.status_code == 200
+
     class FakePool:
         async def enqueue_job(self, *_args, **_kwargs):
             return None
@@ -121,7 +147,8 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
     monkeypatch.setattr(proposal_worker, "load_deployment_policy", lambda: None)
     queued = await client.post(
         f"{path}/controls/{control['id']}/proposal-jobs",
-        headers=author, json={"query": "access review"},
+        headers=author,
+        json={"query": "access review"},
     )
     assert queued.status_code == 202, queued.text
     queued_id = queued.json()["id"]
@@ -132,16 +159,32 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
     async with db_factory() as db:
         older = await db.get(GrcProposal, UUID(proposal["id"]))
         historical_id = uuid4()
-        db.add(GrcProposal(
-            id=historical_id, org_id=older.org_id, assessment_id=older.assessment_id,
-            version_id=older.version_id, control_id=older.control_id,
-            requested_by=older.requested_by, query=older.query, status="succeeded",
-            finished_at=datetime.now(UTC), provider_id=older.provider_id,
-            model=older.model, prompt_version="grc-cited-proposal-v1",
-            result={key: value for key, value in older.result.items() if key not in {
-                "missing_evidence", "contradictory_evidence", "uncertainty",
-            }},
-        ))
+        db.add(
+            GrcProposal(
+                id=historical_id,
+                org_id=older.org_id,
+                assessment_id=older.assessment_id,
+                version_id=older.version_id,
+                control_id=older.control_id,
+                requested_by=older.requested_by,
+                query=older.query,
+                status="succeeded",
+                finished_at=datetime.now(UTC),
+                provider_id=older.provider_id,
+                model=older.model,
+                prompt_version="grc-cited-proposal-v1",
+                result={
+                    key: value
+                    for key, value in older.result.items()
+                    if key
+                    not in {
+                        "missing_evidence",
+                        "contradictory_evidence",
+                        "uncertainty",
+                    }
+                },
+            )
+        )
         await db.commit()
     historical = await client.get(f"{path}/proposals/{historical_id}", headers=author)
     assert historical.status_code == 200
@@ -154,16 +197,19 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
     other = await client.get(f"{path}/proposals/{proposal['id']}", headers=tenant_b.headers())
     assert other.status_code == 404
     assert (await client.get(f"{path}/proposals", headers=tenant_b.headers())).status_code == 404
-    assert (await client.post(
-        proposal_path, headers=tenant_a.headers("viewer"), json={"query": "access review"}
-    )).status_code == 403
+    assert (
+        await client.post(
+            proposal_path, headers=tenant_a.headers("viewer"), json={"query": "access review"}
+        )
+    ).status_code == 403
 
     fake.output_artifact = uuid4()
     fabricated = await client.post(proposal_path, headers=author, json={"query": "access review"})
     assert fabricated.status_code == 422
     fake.output_artifact = artifact_id
     supersede = await client.post(
-        f"{path}/evidence/{evidence.json()['id']}/revisions", headers=author,
+        f"{path}/evidence/{evidence.json()['id']}/revisions",
+        headers=author,
         json={"source": "fixture", "description": "New evidence"},
     )
     assert supersede.status_code == 201, supersede.text
@@ -175,19 +221,26 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
 
 
 async def test_queued_proposal_is_tenant_scoped_and_cancelled_before_execution(
-    api, db_factory, tenant_a, tenant_b, monkeypatch,
+    api,
+    db_factory,
+    tenant_a,
+    tenant_b,
+    monkeypatch,
 ):
     monkeypatch.setattr(proposal_worker, "async_session_factory", db_factory)
     client, _ = api
     author = tenant_a.headers("analyst")
     framework = (await client.get(f"{BASE}/frameworks", headers=author)).json()["items"][0]
-    version = (await client.get(
-        f"{BASE}/frameworks/{framework['id']}/versions", headers=author
-    )).json()["items"][0]["id"]
-    assessment = (await client.post(
-        f"{BASE}/assessments", headers=author,
-        json={"title": "Queued proposal fixture", "version_id": version},
-    )).json()
+    version = (
+        await client.get(f"{BASE}/frameworks/{framework['id']}/versions", headers=author)
+    ).json()["items"][0]["id"]
+    assessment = (
+        await client.post(
+            f"{BASE}/assessments",
+            headers=author,
+            json={"title": "Queued proposal fixture", "version_id": version},
+        )
+    ).json()
     path = f"{BASE}/assessments/{assessment['id']}"
     control = (await client.get(f"{path}/controls", headers=author)).json()["items"][0]
 
@@ -203,7 +256,11 @@ async def test_queued_proposal_is_tenant_scoped_and_cancelled_before_execution(
 
     monkeypatch.setattr(grc_proposals, "create_pool", fake_pool)
     route = f"{path}/controls/{control['id']}/proposal-jobs"
-    assert (await client.post(route, headers=tenant_a.headers("viewer"), json={"query": "access review"})).status_code == 403
+    assert (
+        await client.post(
+            route, headers=tenant_a.headers("viewer"), json={"query": "access review"}
+        )
+    ).status_code == 403
     created = await client.post(route, headers=author, json={"query": "access review"})
     assert created.status_code == 202, created.text
     job = created.json()
@@ -222,6 +279,7 @@ async def test_queued_proposal_is_tenant_scoped_and_cancelled_before_execution(
     assert await run_grc_proposal_task({"redis": object()}, retry_id) is False
     first = (await client.get(f"{path}/proposal-jobs/{retry_id}", headers=author)).json()
     assert first["status"] == "queued" and first["attempts"] == 1
+
     class FakeRedis:
         async def enqueue_job(self, name, proposal_id, **kwargs):
             assert name == "run_grc_proposal_task"

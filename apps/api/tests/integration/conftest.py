@@ -155,7 +155,9 @@ class QueueRecorder:
 
 
 @pytest_asyncio.fixture
-async def api(db_factory, fake_dns, monkeypatch) -> AsyncIterator[tuple[httpx.AsyncClient, QueueRecorder]]:
+async def api(
+    db_factory, fake_dns, monkeypatch
+) -> AsyncIterator[tuple[httpx.AsyncClient, QueueRecorder]]:
     from orchestrasecai.api.v1 import scans as scans_module
     from orchestrasecai.main import app
     from orchestrasecai.persistence.session import get_db

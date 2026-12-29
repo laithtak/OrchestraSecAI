@@ -56,7 +56,11 @@ def test_redaction_masks_secrets_but_keeps_explanatory_data():
         "count": 3,
     }
     out = redact_evidence(payload)
-    assert out["headers"] == {"Set-Cookie": f"sid={REDACTED}; Secure", "X-Api-Key": REDACTED, "Server": "nginx"}
+    assert out["headers"] == {
+        "Set-Cookie": f"sid={REDACTED}; Secure",
+        "X-Api-Key": REDACTED,
+        "Server": "nginx",
+    }
     assert out["cookie"] == {"name": "sid", "value": REDACTED, "flags": {"secure": True}}
     assert "eyJzdWIi" not in out["snippet"] and "AKIAABCDEFGHIJKLMNOP" not in out["snippet"]
     assert out["password"] == REDACTED and out["count"] == 3
@@ -70,7 +74,9 @@ def test_redaction_bounds_payload_size():
 
 
 def test_remediation_lookup_prefers_specific_ids():
-    assert "Strict-Transport-Security" in remediation_for("header.missing_strict_transport_security")
+    assert "Strict-Transport-Security" in remediation_for(
+        "header.missing_strict_transport_security"
+    )
     assert "HttpOnly" in remediation_for("cookie.missing_httponly")
     assert remediation_for("unknown.plugin") is None
 
@@ -78,25 +84,52 @@ def test_remediation_lookup_prefers_specific_ids():
 def _report_inputs(title: str):
     org = uuid4()
     target = ScanTarget(
-        id=uuid4(), org_id=org, project_id=uuid4(), base_url="https://app.example.com/",
+        id=uuid4(),
+        org_id=org,
+        project_id=uuid4(),
+        base_url="https://app.example.com/",
         verified_domain="app.example.com",
     )
     ts = datetime(2026, 10, 12, tzinfo=UTC)
     scan = Scan(
-        id=uuid4(), org_id=org, scan_target_id=target.id, scan_policy_id=uuid4(),
-        mission="<b>mission</b>", status=ScanStatus.completed, created_at=ts, started_at=ts,
-        finished_at=ts, stats={"pages_crawled": 2}, active_probes_enabled=False,
+        id=uuid4(),
+        org_id=org,
+        scan_target_id=target.id,
+        scan_policy_id=uuid4(),
+        mission="<b>mission</b>",
+        status=ScanStatus.completed,
+        created_at=ts,
+        started_at=ts,
+        finished_at=ts,
+        stats={"pages_crawled": 2},
+        active_probes_enabled=False,
     )
     findings = []
-    for sev, fp in [(Severity.low, "b" * 32), (Severity.high, "a" * 32), (Severity.medium, "c" * 32)]:
+    for sev, fp in [
+        (Severity.low, "b" * 32),
+        (Severity.high, "a" * 32),
+        (Severity.medium, "c" * 32),
+    ]:
         f = Finding(
-            id=uuid4(), scan_id=scan.id, org_id=org, plugin_id="disclosure.debug_header",
-            severity=sev, title=title, description="desc <img src=x onerror=alert(1)>",
-            fingerprint=fp, location={"url": "https://app.example.com/"},
-            status=FindingStatus.open, remediation="fix it",
+            id=uuid4(),
+            scan_id=scan.id,
+            org_id=org,
+            plugin_id="disclosure.debug_header",
+            severity=sev,
+            title=title,
+            description="desc <img src=x onerror=alert(1)>",
+            fingerprint=fp,
+            location={"url": "https://app.example.com/"},
+            status=FindingStatus.open,
+            remediation="fix it",
         )
-        f.evidence = [FindingEvidence(id=uuid4(), evidence_type="http_response",
-                                      payload={"snippet": "</pre><script>alert(2)</script>"})]
+        f.evidence = [
+            FindingEvidence(
+                id=uuid4(),
+                evidence_type="http_response",
+                payload={"snippet": "</pre><script>alert(2)</script>"},
+            )
+        ]
         findings.append(f)
     return scan, target, findings
 
@@ -114,8 +147,13 @@ def test_report_is_deterministic_and_ordered_by_severity():
 def test_html_report_escapes_target_and_ai_content():
     scan, target, findings = _report_inputs("<script>alert('title')</script>")
     doc = build_report_document(
-        scan, target, findings,
-        ai_enrichment={"model": "m", "analyses": {"executive_summary": {"text": "<script>x</script>"}}},
+        scan,
+        target,
+        findings,
+        ai_enrichment={
+            "model": "m",
+            "analyses": {"executive_summary": {"text": "<script>x</script>"}},
+        },
     )
     html = render_html(doc)
     assert "<script" not in html.lower()

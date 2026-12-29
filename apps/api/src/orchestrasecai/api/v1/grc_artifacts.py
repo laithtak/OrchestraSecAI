@@ -50,7 +50,9 @@ from orchestrasecai.security.rbac import require_permission
 
 router = APIRouter(prefix="/grc/assessments/{assessment_id}", tags=["grc artifacts"])
 Classification = Literal["internal", "confidential", "restricted"]
-ArtifactStatus = Literal["quarantined", "processing", "ready", "rejected", "failed", "purging", "purged"]
+ArtifactStatus = Literal[
+    "quarantined", "processing", "ready", "rejected", "failed", "purging", "purged"
+]
 _transfer_slots = asyncio.Semaphore(4)
 PREVIEW_LENGTH = 16_000
 
@@ -153,9 +155,11 @@ async def upload_artifact(
                 raise HTTPException(404, "Assessment not found")
             context = await load_assessment(db, actor.org_id, assessment_id)
             await find_evidence(db, context.assessment, evidence_id)
-            db.add(GrcArtifactUploadIntent(
-                id=artifact_id, org_id=actor.org_id, assessment_id=assessment_id
-            ))
+            db.add(
+                GrcArtifactUploadIntent(
+                    id=artifact_id, org_id=actor.org_id, assessment_id=assessment_id
+                )
+            )
             await db.commit()
             try:
                 await to_thread.run_sync(_store, key, stream, size)

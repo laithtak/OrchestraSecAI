@@ -94,9 +94,13 @@ async def check_scan_daily_limit(
     settings = get_settings()
     try:
         if scripts is not None:
-            result = await scripts.daily_counter(keys=[redis_key], args=[str(limit), str(DAY_SECONDS)])
+            result = await scripts.daily_counter(
+                keys=[redis_key], args=[str(limit), str(DAY_SECONDS)]
+            )
         else:
-            result = await redis.eval(_DAILY_COUNTER_LUA, 1, redis_key, str(limit), str(DAY_SECONDS))
+            result = await redis.eval(
+                _DAILY_COUNTER_LUA, 1, redis_key, str(limit), str(DAY_SECONDS)
+            )
         remaining = int(result)
         return remaining > 0, max(0, remaining)
     except Exception as exc:  # noqa: BLE001 - explicit fail-open/closed policy below

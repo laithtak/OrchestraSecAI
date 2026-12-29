@@ -85,15 +85,31 @@ def _ocr_pdf_page(path: Path, number: int, language: str) -> str:
         raise OcrUnavailable("OCR language configuration is invalid")
     try:
         rendered = subprocess.run(
-            ["pdftoppm", "-f", str(number), "-l", str(number), "-singlefile",
-             "-scale-to", "1600", "-png", "-q", str(path)],
-            capture_output=True, timeout=5, check=False,
+            [
+                "pdftoppm",
+                "-f",
+                str(number),
+                "-l",
+                str(number),
+                "-singlefile",
+                "-scale-to",
+                "1600",
+                "-png",
+                "-q",
+                str(path),
+            ],
+            capture_output=True,
+            timeout=5,
+            check=False,
         )
         if rendered.returncode or not rendered.stdout or len(rendered.stdout) > MAX_RENDER_BYTES:
             raise OcrUnavailable("PDF rasterization is unavailable")
         recognized = subprocess.run(
             ["tesseract", "stdin", "stdout", "-l", language, "--psm", "6"],
-            input=rendered.stdout, capture_output=True, timeout=7, check=False,
+            input=rendered.stdout,
+            capture_output=True,
+            timeout=7,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise OcrUnavailable("Local OCR is unavailable") from exc
@@ -204,19 +220,30 @@ def _docx_file(path: Path) -> Iterator[tuple[int | None, str | None, str, list[s
                 cells = []
                 reliable = True
                 for cell in row.findall(WORD_NAMESPACE + "tc"):
-                    if cell.find(".//" + WORD_NAMESPACE + "gridSpan") is not None or cell.find(
-                        ".//" + WORD_NAMESPACE + "vMerge"
-                    ) is not None or cell.find(WORD_NAMESPACE + "tbl") is not None:
+                    if (
+                        cell.find(".//" + WORD_NAMESPACE + "gridSpan") is not None
+                        or cell.find(".//" + WORD_NAMESPACE + "vMerge") is not None
+                        or cell.find(WORD_NAMESPACE + "tbl") is not None
+                    ):
                         reliable = False
                     paragraphs = cell.iter(WORD_NAMESPACE + "p")
-                    cells.append("\n".join(
-                        " ".join(node.text or "" for node in paragraph.iter(WORD_NAMESPACE + "t"))
-                        for paragraph in paragraphs
-                    ))
+                    cells.append(
+                        "\n".join(
+                            " ".join(
+                                node.text or "" for node in paragraph.iter(WORD_NAMESPACE + "t")
+                            )
+                            for paragraph in paragraphs
+                        )
+                    )
                 if not cells:
                     continue
                 text = " | ".join(cells)
-                yield None, f"table {table_number} row {row_number}", text, cells if reliable else None
+                yield (
+                    None,
+                    f"table {table_number} row {row_number}",
+                    text,
+                    cells if reliable else None,
+                )
 
 
 def _text_file(
@@ -263,9 +290,14 @@ def extract(
             part = text[offset : offset + MAX_CHUNK]
             language, confidence = language_hint(part)
             chunks.append(
-                {"page": page, "section": section, "text": part,
-                 "language": language, "language_confidence": confidence,
-                 "table_cells": cells if cells is not None and len(text) <= MAX_CHUNK else None}
+                {
+                    "page": page,
+                    "section": section,
+                    "text": part,
+                    "language": language,
+                    "language_confidence": confidence,
+                    "table_cells": cells if cells is not None and len(text) <= MAX_CHUNK else None,
+                }
             )
         if len(chunks) > 3_000:
             raise RejectedDocument("Document exceeds chunk limit")

@@ -18,25 +18,37 @@ PATHS = {
 def schema_signature(url: str) -> tuple[tuple, tuple, tuple]:
     engine = create_engine(make_url(url).set(drivername="postgresql+psycopg2"))
     with engine.connect() as connection:
-        columns = tuple(connection.execute(text("""
+        columns = tuple(
+            connection.execute(
+                text("""
             SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default
             FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name <> 'alembic_version'
             ORDER BY table_name, ordinal_position
-        """)).all())
-        constraints = tuple(connection.execute(text("""
+        """)
+            ).all()
+        )
+        constraints = tuple(
+            connection.execute(
+                text("""
             SELECT c.relname, p.conname, pg_get_constraintdef(p.oid)
             FROM pg_constraint AS p
             JOIN pg_class AS c ON c.oid = p.conrelid
             JOIN pg_namespace AS n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public' AND c.relname <> 'alembic_version'
             ORDER BY c.relname, p.conname
-        """)).all())
-        indexes = tuple(connection.execute(text("""
+        """)
+            ).all()
+        )
+        indexes = tuple(
+            connection.execute(
+                text("""
             SELECT tablename, indexname, indexdef FROM pg_indexes
             WHERE schemaname = 'public' AND tablename <> 'alembic_version'
             ORDER BY tablename, indexname
-        """)).all())
+        """)
+            ).all()
+        )
         heads = tuple(connection.execute(text("SELECT version_num FROM alembic_version")).scalars())
         if heads != ("013_grc_risk_register",):
             raise RuntimeError(f"Unexpected migration heads: {heads}")
@@ -69,8 +81,12 @@ def main() -> None:
         try:
             for target in (*stages, "head"):
                 completed = subprocess.run(
-                    ["alembic", "upgrade", target], env=env, capture_output=True,
-                    text=True, check=False, timeout=120,
+                    ["alembic", "upgrade", target],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=120,
                 )
                 if completed.returncode:
                     raise RuntimeError(f"{label} -> {target}: {completed.stderr[-3000:]}")

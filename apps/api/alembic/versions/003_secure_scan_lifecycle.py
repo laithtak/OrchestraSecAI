@@ -124,12 +124,8 @@ def upgrade() -> None:
         "status IN (" + ", ".join(f"'{s}'" for s in SCAN_STATUSES) + ")",
     )
     op.add_column("scans", sa.Column("error_code", sa.String(50), nullable=True))
-    op.add_column(
-        "scans", sa.Column("attempts", sa.Integer(), nullable=False, server_default="0")
-    )
-    op.add_column(
-        "scans", sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True)
-    )
+    op.add_column("scans", sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"))
+    op.add_column("scans", sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("scans", sa.Column("deadline_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column(
         "scans", sa.Column("cancel_requested_at", sa.DateTime(timezone=True), nullable=True)
@@ -137,9 +133,7 @@ def upgrade() -> None:
     op.add_column("scans", sa.Column("worker_job_id", sa.String(100), nullable=True))
     op.add_column(
         "scans",
-        sa.Column(
-            "active_probes_enabled", sa.Boolean(), nullable=False, server_default=sa.false()
-        ),
+        sa.Column("active_probes_enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
     op.create_check_constraint("ck_scans_attempts", "scans", "attempts >= 0")
 

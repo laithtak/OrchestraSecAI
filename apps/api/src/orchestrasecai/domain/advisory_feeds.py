@@ -25,9 +25,7 @@ MAX_FEED_ROWS = 600_000
 KEV_MAX_ROWS = 10_000
 SHARD_COUNT = 256
 EPSS_REDIRECT = re.compile(r"/?epss_scores-[0-9]{4}-[0-9]{2}-[0-9]{2}\.csv\.gz")
-EPSS_METADATA = re.compile(
-    r"#model_version:([a-zA-Z0-9_.-]{1,32}),score_date:([^,\r\n]+)"
-)
+EPSS_METADATA = re.compile(r"#model_version:([a-zA-Z0-9_.-]{1,32}),score_date:([^,\r\n]+)")
 
 
 class AdvisorySource(StrEnum):
@@ -40,9 +38,7 @@ SOURCE_URLS = {
         "https://raw.githubusercontent.com/cisagov/kev-data/develop/"
         "known_exploited_vulnerabilities.json"
     ),
-    AdvisorySource.first_epss: (
-        "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
-    ),
+    AdvisorySource.first_epss: ("https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"),
 }
 
 AdvisoryEntry = dict[str, float]
@@ -145,8 +141,15 @@ def parse_advisory_feed(source: AdvisorySource, body: bytes | bytearray) -> Advi
     try:
         return _parse_kev(body) if source is AdvisorySource.cisa_kev else _parse_epss(body)
     except (
-        ValueError, TypeError, KeyError, AttributeError, OSError, EOFError, RecursionError,
-        csv.Error, ZlibError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OSError,
+        EOFError,
+        RecursionError,
+        csv.Error,
+        ZlibError,
     ):
         raise InvalidAdvisoryFeed(f"Invalid {source.value} advisory feed") from None
 
@@ -159,8 +162,10 @@ async def _download(
         async with client.stream("GET", url) as response:
             if response.is_redirect:
                 location = response.headers.get("Location", "")
-                if source is not AdvisorySource.first_epss or hop or not EPSS_REDIRECT.fullmatch(
-                    location
+                if (
+                    source is not AdvisorySource.first_epss
+                    or hop
+                    or not EPSS_REDIRECT.fullmatch(location)
                 ):
                     raise InvalidAdvisoryFeed("Unexpected public advisory redirect")
                 url = url.join(location)

@@ -40,7 +40,9 @@ def test_ocr_page_budget_rejects_long_scanned_pdf(tmp_path, monkeypatch):
     source = tmp_path / "scan.pdf"
     _blank_pdf(source, pages=5)
     calls = []
-    monkeypatch.setattr(parser, "_ocr_pdf_page", lambda _path, page, _lang: calls.append(page) or "text")
+    monkeypatch.setattr(
+        parser, "_ocr_pdf_page", lambda _path, page, _lang: calls.append(page) or "text"
+    )
     with pytest.raises(RejectedDocument, match="OCR page limit"):
         extract(source, ".pdf", ocr_enabled=True)
     assert calls == [1, 2, 3, 4]
@@ -49,7 +51,8 @@ def test_ocr_page_budget_rejects_long_scanned_pdf(tmp_path, monkeypatch):
 def test_missing_ocr_dependency_is_retryable(monkeypatch):
     monkeypatch.setattr(storage.get_settings(), "grc_artifact_ocr_enabled", True)
     monkeypatch.setattr(
-        storage.subprocess, "run",
+        storage.subprocess,
+        "run",
         lambda *_args, **_kwargs: CompletedProcess(args=[], returncode=3, stdout=b""),
     )
     with pytest.raises(storage.StorageUnavailable, match="local OCR"):

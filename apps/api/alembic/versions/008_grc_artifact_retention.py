@@ -50,9 +50,7 @@ def upgrade() -> None:
         END;
         $$
     """)
-    op.create_index(
-        "ix_grc_artifact_retention", "grc_artifacts", ["purge_after", "purged_at"]
-    )
+    op.create_index("ix_grc_artifact_retention", "grc_artifacts", ["purge_after", "purged_at"])
     op.execute("DROP TRIGGER grc_artifact_chunk_history ON grc_artifact_chunks")
     op.execute("""
         CREATE FUNCTION grc_guard_artifact_chunk_retention() RETURNS trigger
@@ -84,7 +82,9 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column("org_id", sa.Uuid(), sa.ForeignKey("organizations.id"), nullable=False),
         sa.Column("assessment_id", sa.Uuid(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.Column("lease_token", sa.Uuid()),
         sa.Column("lease_until", sa.DateTime(timezone=True)),
         sa.ForeignKeyConstraint(

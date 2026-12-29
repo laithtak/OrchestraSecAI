@@ -39,24 +39,26 @@ async def advisory_db(db_factory):
 
 
 def _fixtures(now: datetime) -> dict[AdvisorySource, AdvisoryDownload]:
-    kev = json.dumps({
-        "catalogVersion": "2026.06.20",
-        "dateReleased": (now - timedelta(hours=1)).isoformat(),
-        "count": 1,
-        "vulnerabilities": [{"cveID": CVE}],
-    }).encode()
-    epss = gzip.compress((
-        "#model_version:v2026.06.15,score_date:"
-        + (now - timedelta(hours=1)).isoformat()
-        + f"\ncve,epss,percentile\n{CVE},0.8,0.95\n"
-    ).encode())
+    kev = json.dumps(
+        {
+            "catalogVersion": "2026.06.20",
+            "dateReleased": (now - timedelta(hours=1)).isoformat(),
+            "count": 1,
+            "vulnerabilities": [{"cveID": CVE}],
+        }
+    ).encode()
+    epss = gzip.compress(
+        (
+            "#model_version:v2026.06.15,score_date:"
+            + (now - timedelta(hours=1)).isoformat()
+            + f"\ncve,epss,percentile\n{CVE},0.8,0.95\n"
+        ).encode()
+    )
     return {
         source: AdvisoryDownload(
             SOURCE_URLS[source], now, sha256(raw).hexdigest(), parse_advisory_feed(source, raw)
         )
-        for source, raw in (
-            (AdvisorySource.cisa_kev, kev), (AdvisorySource.first_epss, epss)
-        )
+        for source, raw in ((AdvisorySource.cisa_kev, kev), (AdvisorySource.first_epss, epss))
     }
 
 
@@ -80,7 +82,8 @@ async def test_refresh_retains_last_known_good_and_exposes_freshness(
     empty = await client.get(path, headers=viewer)
     assert empty.status_code == 200, empty.text
     assert [source["freshness"] for source in empty.json()["sources"]] == [
-        "unavailable", "unavailable"
+        "unavailable",
+        "unavailable",
     ]
     assert (await client.get(path, headers=tenant_b.headers())).status_code == 404
 
@@ -93,7 +96,8 @@ async def test_refresh_retains_last_known_good_and_exposes_freshness(
 
     monkeypatch.setattr(advisories, "fetch_advisory_feed", read_fixture)
     assert await advisories.refresh_public_advisories_task({}) == {
-        "cisa_kev": "updated", "first_epss": "updated"
+        "cisa_kev": "updated",
+        "first_epss": "updated",
     }
 
     fresh = await client.get(path, headers=viewer)
@@ -122,14 +126,13 @@ async def test_refresh_retains_last_known_good_and_exposes_freshness(
 
     monkeypatch.setattr(advisories, "fetch_advisory_feed", broken_refresh)
     assert await advisories.refresh_public_advisories_task({}) == {
-        "cisa_kev": "retained", "first_epss": "failed"
+        "cisa_kev": "retained",
+        "first_epss": "failed",
     }
     assert (await client.get(path, headers=viewer)).json() == view
 
     async with advisory_db() as db:
-        await db.execute(
-            update(AdvisorySnapshot).values(fetched_at=now - timedelta(days=3))
-        )
+        await db.execute(update(AdvisorySnapshot).values(fetched_at=now - timedelta(days=3)))
         await db.commit()
     stale = await client.get(path, headers=viewer, params={"limit": 1})
     assert [source["freshness"] for source in stale.json()["sources"]] == ["stale", "stale"]
@@ -157,10 +160,19 @@ async def test_advisory_lookup_only_transfers_requested_json_entries(advisory_db
     other = "CVE-2026-12601"
     assert advisory_shard(other) == shard
     entry = epss.feed.shards[shard][CVE]
-    epss = replace(epss, feed=replace(epss.feed, shards={shard: {
-        CVE: entry,
-        other: {"score": 0.1, "percentile": 0.2},
-    }}, count=2))
+    epss = replace(
+        epss,
+        feed=replace(
+            epss.feed,
+            shards={
+                shard: {
+                    CVE: entry,
+                    other: {"score": 0.1, "percentile": 0.2},
+                }
+            },
+            count=2,
+        ),
+    )
     async with advisory_db.begin() as db:
         await publish_snapshot(db, AdvisorySource.first_epss, epss)
         await publish_snapshot(db, AdvisorySource.cisa_kev, downloads[AdvisorySource.cisa_kev])

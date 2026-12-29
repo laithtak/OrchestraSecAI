@@ -34,8 +34,11 @@ class Budget:
 @pytest.mark.asyncio
 async def test_private_embedding_enforces_model_and_budget():
     provider = ProviderConfig(
-        id="local", kind=ProviderKind.OPENAI_COMPATIBLE, model="embed-v1",
-        private=True, base_url="http://127.0.0.1:59002/v1",
+        id="local",
+        kind=ProviderKind.OPENAI_COMPATIBLE,
+        model="embed-v1",
+        private=True,
+        base_url="http://127.0.0.1:59002/v1",
     )
     deployment = DeploymentPolicy(provider_configs=(provider,))
     tenant = TenantPolicy(routes={"artifact_embedding": ProviderRoute(primary="local")})
@@ -44,13 +47,21 @@ async def test_private_embedding_enforces_model_and_budget():
     def respond(request):
         assert request.url.path == "/v1/embeddings"
         assert request.read().decode().find("synthetic evidence") >= 0
-        return httpx.Response(200, json={
-            "model": "embed-v1", "data": [{"embedding": [1.0] + [0.0] * 383}],
-        })
+        return httpx.Response(
+            200,
+            json={
+                "model": "embed-v1",
+                "data": [{"embedding": [1.0] + [0.0] * 383}],
+            },
+        )
 
     model, vector = await embed_private_text(
-        org_id=uuid4(), text="synthetic evidence", deployment=deployment,
-        tenant=tenant, budget=budget, transport=httpx.MockTransport(respond),
+        org_id=uuid4(),
+        text="synthetic evidence",
+        deployment=deployment,
+        tenant=tenant,
+        budget=budget,
+        transport=httpx.MockTransport(respond),
     )
     assert model == "local@embed-v1" and len(vector) == 384
     assert budget.reserved == budget.settled > 0
@@ -59,24 +70,35 @@ async def test_private_embedding_enforces_model_and_budget():
 @pytest.mark.asyncio
 async def test_embedding_route_and_response_fail_closed():
     provider = ProviderConfig(
-        id="local", kind=ProviderKind.OPENAI_COMPATIBLE, model="embed-v1",
-        private=True, base_url="http://127.0.0.1:59002/v1",
+        id="local",
+        kind=ProviderKind.OPENAI_COMPATIBLE,
+        model="embed-v1",
+        private=True,
+        base_url="http://127.0.0.1:59002/v1",
     )
     deployment = DeploymentPolicy(provider_configs=(provider,))
     budget = Budget()
     with pytest.raises(GatewayPolicyError):
         await embed_private_text(
-            org_id=uuid4(), text="example", deployment=deployment,
-            tenant=TenantPolicy(), budget=budget,
+            org_id=uuid4(),
+            text="example",
+            deployment=deployment,
+            tenant=TenantPolicy(),
+            budget=budget,
         )
     assert budget.reserved == 0
     tenant = TenantPolicy(routes={"artifact_embedding": ProviderRoute(primary="local")})
     with pytest.raises(ValueError, match="Invalid embedding response"):
         await embed_private_text(
-            org_id=uuid4(), text="example", deployment=deployment, tenant=tenant,
+            org_id=uuid4(),
+            text="example",
+            deployment=deployment,
+            tenant=tenant,
             budget=budget,
-            transport=httpx.MockTransport(lambda _request: httpx.Response(
-                200, json={"model": "embed-v1", "data": [{"embedding": [0.0] * 384}]}
-            )),
+            transport=httpx.MockTransport(
+                lambda _request: httpx.Response(
+                    200, json={"model": "embed-v1", "data": [{"embedding": [0.0] * 384}]}
+                )
+            ),
         )
     assert budget.reserved > 0 and budget.settled == 0

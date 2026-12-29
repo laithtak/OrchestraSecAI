@@ -40,6 +40,7 @@ domain_verification_checks_total = Counter(
     ["result"],
 )
 
+
 def mount_metrics(app) -> None:
     # Idempotent per application (a process may build more than one app, e.g. in tests).
     if getattr(app.state, "metrics_mounted", False):

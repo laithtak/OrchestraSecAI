@@ -16,8 +16,7 @@ REMEDIATION: dict[str, str] = {
         "Send 'Referrer-Policy: strict-origin-when-cross-origin' (or stricter)."
     ),
     "cookie": (
-        "Set the Secure, HttpOnly and SameSite attributes on session and authentication "
-        "cookies."
+        "Set the Secure, HttpOnly and SameSite attributes on session and authentication cookies."
     ),
     "tls.weak_protocol": "Disable SSLv3, TLS 1.0 and TLS 1.1; allow only TLS 1.2 and 1.3.",
     "tls.cert_expiring": "Renew the TLS certificate and automate renewal.",

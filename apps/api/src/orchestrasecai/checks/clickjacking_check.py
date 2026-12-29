@@ -62,9 +62,9 @@ class ClickjackingCheck(SecurityCheck):
             return findings
 
         if has_frame_ancestors and any(v == "*" for v in (frame_ancestors or [])):
-            fp = hashlib.sha256(f"clickjacking.permissive_frame_ancestors:{url}".encode()).hexdigest()[
-                :32
-            ]
+            fp = hashlib.sha256(
+                f"clickjacking.permissive_frame_ancestors:{url}".encode()
+            ).hexdigest()[:32]
             findings.append(
                 FindingDraft(
                     plugin_id="clickjacking.permissive_frame_ancestors",
@@ -81,7 +81,9 @@ class ClickjackingCheck(SecurityCheck):
             )
 
         if has_xfo and xfo.strip().lower() not in VALID_XFO and not has_frame_ancestors:
-            fp = hashlib.sha256(f"clickjacking.weak_x_frame_options:{url}".encode()).hexdigest()[:32]
+            fp = hashlib.sha256(f"clickjacking.weak_x_frame_options:{url}".encode()).hexdigest()[
+                :32
+            ]
             findings.append(
                 FindingDraft(
                     plugin_id="clickjacking.weak_x_frame_options",

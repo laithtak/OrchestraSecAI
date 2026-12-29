@@ -19,7 +19,9 @@ async def refresh_public_advisories_task(ctx) -> dict[str, str]:
         try:
             download = await fetch_advisory_feed(source)
         except (InvalidAdvisoryFeed, httpx.HTTPError, SSRFError, TimeoutError) as exc:
-            logger.warning("advisory_refresh_failed", source=source.value, reason=type(exc).__name__)
+            logger.warning(
+                "advisory_refresh_failed", source=source.value, reason=type(exc).__name__
+            )
             results[source.value] = "failed"
             continue
         async with async_session_factory() as db:

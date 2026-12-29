@@ -112,8 +112,10 @@ async def test_crawl_respects_max_pages_and_request_budget():
 @pytest.mark.asyncio
 async def test_crawl_honours_blocked_path_patterns_and_cancellation():
     handler, _requests = site(
-        {"app.example.com/": html('<a href="/logout">x</a><a href="/ok">y</a>'),
-         "app.example.com/ok": html("ok")}
+        {
+            "app.example.com/": html('<a href="/logout">x</a><a href="/ok">y</a>'),
+            "app.example.com/ok": html("ok"),
+        }
     )
     result = await crawler(handler, blocked_patterns=["/logout"]).crawl()
     assert "https://app.example.com/logout" not in [p.url for p in result.pages]

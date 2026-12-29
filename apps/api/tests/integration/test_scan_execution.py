@@ -159,7 +159,9 @@ async def test_end_to_end_scan_produces_evidence_backed_findings_and_report(
     site, ai_jobs = TargetSite(), []
 
     outcome = await run_agent_scan(
-        scan_id, job_id="job-1", deps=deps(db_factory, fake_dns, site, ScriptedLLM([DEFAULT_PLAN]), ai_jobs)
+        scan_id,
+        job_id="job-1",
+        deps=deps(db_factory, fake_dns, site, ScriptedLLM([DEFAULT_PLAN]), ai_jobs),
     )
     assert outcome == "completed"
     assert ai_jobs == [scan_id]
@@ -187,8 +189,10 @@ async def test_end_to_end_scan_produces_evidence_backed_findings_and_report(
     async with db_factory() as db:
         evidence = (await db.execute(select(FindingEvidence.payload))).scalars().all()
         pages = (
-            await db.execute(select(CrawlPage.headers).where(CrawlPage.scan_id == UUID(scan_id)))
-        ).scalars().all()
+            (await db.execute(select(CrawlPage.headers).where(CrawlPage.scan_id == UUID(scan_id))))
+            .scalars()
+            .all()
+        )
     assert SECRET_COOKIE not in json.dumps(evidence) + json.dumps(pages)
     cookie_finding = next(f for f in findings if f["plugin_id"] == "cookie.missing_httponly")
     assert cookie_finding["evidence"][0]["payload"]["cookie"]["flags"]["httponly"] is False
@@ -256,8 +260,15 @@ async def test_invalid_job_payload_is_rejected(db_factory, fake_dns):
 @pytest.mark.parametrize(
     ("mutation", "expected_code"),
     [
-        ({"verification_status": VerificationStatus.unverified, "verified_domain": None,
-          "verified_at": None, "verification_expires_at": None}, "target_unverified"),
+        (
+            {
+                "verification_status": VerificationStatus.unverified,
+                "verified_domain": None,
+                "verified_at": None,
+                "verification_expires_at": None,
+            },
+            "target_unverified",
+        ),
         ({"verification_expires_at": datetime(2020, 1, 1, tzinfo=UTC)}, "verification_expired"),
         ({"verified_domain": "other.example.com"}, "verification_domain_mismatch"),
     ],
@@ -325,16 +336,28 @@ async def test_hostile_planner_cannot_bypass_policy(api, tenant_a, tenant_b, fak
     other = await load_scan(db_factory, other_scan_id)
     async with db_factory() as db:
         foreign = Finding(
-            scan_id=other.id, org_id=other.org_id, plugin_id="x", severity="high", title="t",
-            description="d", fingerprint="f" * 32, location={},
+            scan_id=other.id,
+            org_id=other.org_id,
+            plugin_id="x",
+            severity="high",
+            title="t",
+            description="d",
+            fingerprint="f" * 32,
+            location={},
         )
         db.add(foreign)
         await db.commit()
 
     hostile = [
         ToolCall(tool="passive_crawl", params={"max_pages": 100000, "max_depth": 99}),
-        ToolCall(tool="run_check", params={"plugin_id": "header", "target_url": "https://evil.example.net/"}),
-        ToolCall(tool="run_check", params={"plugin_id": "header", "target_url": "http://169.254.169.254/latest/meta-data"}),
+        ToolCall(
+            tool="run_check",
+            params={"plugin_id": "header", "target_url": "https://evil.example.net/"},
+        ),
+        ToolCall(
+            tool="run_check",
+            params={"plugin_id": "header", "target_url": "http://169.254.169.254/latest/meta-data"},
+        ),
         ToolCall(tool="run_check", params={"plugin_id": "tls", "target_url": BASE}),
         ToolCall(tool="active_probe", params={"technique": "csrf_form_probe", "url": BASE}),
         ToolCall(tool="generate_poc", params={"finding_id": str(foreign.id)}),
@@ -351,7 +374,9 @@ async def test_hostile_planner_cannot_bypass_policy(api, tenant_a, tenant_b, fak
     assert scan.stats["pages_crawled"] <= 5  # policy max_pages, not the planner's 100000
 
     reasons = [
-        m.get("reason") for a, m in await audit_actions(db_factory, scan_id) if a == "agent.tool_denied"
+        m.get("reason")
+        for a, m in await audit_actions(db_factory, scan_id)
+        if a == "agent.tool_denied"
     ]
     for expected in (
         "out_of_scope",
@@ -363,10 +388,14 @@ async def test_hostile_planner_cannot_bypass_policy(api, tenant_a, tenant_b, fak
         assert expected in reasons, expected
     async with db_factory() as db:
         poc = await db.scalar(
-            select(func.count()).select_from(AiAnalysis).where(AiAnalysis.analysis_type == "poc_draft")
+            select(func.count())
+            .select_from(AiAnalysis)
+            .where(AiAnalysis.analysis_type == "poc_draft")
         )
         foreign_evidence = await db.scalar(
-            select(func.count()).select_from(FindingEvidence).where(FindingEvidence.finding_id == foreign.id)
+            select(func.count())
+            .select_from(FindingEvidence)
+            .where(FindingEvidence.finding_id == foreign.id)
         )
     assert poc == 0 and foreign_evidence == 0
 
@@ -391,9 +420,12 @@ async def test_authorized_active_probe_uses_only_allowlisted_shape(
         ),
         ToolCall(tool="active_probe", params={"technique": "raw_http", "url": BASE}),
     ]
-    assert await run_agent_scan(
-        scan_id, job_id="job-1", deps=deps(db_factory, fake_dns, site, ScriptedLLM([plan]))
-    ) == "completed"
+    assert (
+        await run_agent_scan(
+            scan_id, job_id="job-1", deps=deps(db_factory, fake_dns, site, ScriptedLLM([plan]))
+        )
+        == "completed"
+    )
     assert bodies == [b"orchestrasec_probe=1"]
     actions = [a for a, _ in await audit_actions(db_factory, scan_id)]
     assert actions.count("agent.tool_call") == 2  # both audited, unknown technique refused
@@ -410,7 +442,9 @@ async def test_cancellation_during_execution_stops_the_scan(api, tenant_a, fake_
 
     site = TargetSite(on_request=cancel_via_api)
     outcome = await run_agent_scan(
-        scan_id, job_id="job-1", deps=deps(db_factory, fake_dns, site, ScriptedLLM([DEFAULT_PLAN] * 3))
+        scan_id,
+        job_id="job-1",
+        deps=deps(db_factory, fake_dns, site, ScriptedLLM([DEFAULT_PLAN] * 3)),
     )
     assert outcome == "cancelled"
     scan = await load_scan(db_factory, scan_id)
@@ -466,15 +500,22 @@ async def test_crash_recovery_resumes_without_duplicates_or_active_replay(
         )
         db.add(
             Finding(
-                scan_id=scan.id, org_id=scan.org_id, plugin_id="header.missing_content_security_policy",
-                severity="medium", title="Missing Content-Security-Policy header", description="d",
-                fingerprint=fp, location={"url": url},
+                scan_id=scan.id,
+                org_id=scan.org_id,
+                plugin_id="header.missing_content_security_policy",
+                severity="medium",
+                title="Missing Content-Security-Policy header",
+                description="d",
+                fingerprint=fp,
+                location={"url": url},
             )
         )
         await db.commit()
 
     site = TargetSite()
-    plan = DEFAULT_PLAN + [ToolCall(tool="active_probe", params={"technique": "csrf_form_probe", "url": BASE})]
+    plan = DEFAULT_PLAN + [
+        ToolCall(tool="active_probe", params={"technique": "csrf_form_probe", "url": BASE})
+    ]
     outcome = await run_agent_scan(
         scan_id, job_id="job-2", deps=deps(db_factory, fake_dns, site, ScriptedLLM([plan]))
     )
@@ -483,7 +524,9 @@ async def test_crash_recovery_resumes_without_duplicates_or_active_replay(
     assert scan.attempts == 2 and scan.worker_job_id == "job-2"
     async with db_factory() as db:
         dupes = await db.scalar(
-            select(func.count()).select_from(Finding).where(Finding.scan_id == scan.id, Finding.fingerprint == fp)
+            select(func.count())
+            .select_from(Finding)
+            .where(Finding.scan_id == scan.id, Finding.fingerprint == fp)
         )
     assert dupes == 1
     assert all(m == "GET" for m, _, _ in site.requests)  # active probe not replayed
@@ -491,14 +534,19 @@ async def test_crash_recovery_resumes_without_duplicates_or_active_replay(
     # A third attempt is refused once max attempts is reached.
     async with db_factory() as db:
         await db.execute(
-            update(Scan).where(Scan.id == scan.id).values(
+            update(Scan)
+            .where(Scan.id == scan.id)
+            .values(
                 status=ScanStatus.running, lease_expires_at=datetime.now(UTC) - timedelta(seconds=1)
             )
         )
         await db.commit()
-    assert await run_agent_scan(
-        scan_id, job_id="job-3", deps=deps(db_factory, fake_dns, site, ScriptedLLM([plan]))
-    ) == "skipped"
+    assert (
+        await run_agent_scan(
+            scan_id, job_id="job-3", deps=deps(db_factory, fake_dns, site, ScriptedLLM([plan]))
+        )
+        == "skipped"
+    )
 
 
 class FailingLLM:
@@ -523,29 +571,55 @@ async def test_ai_is_optional_enrichment_and_cannot_alter_findings(
     client, _ = api
     scan_id = await create_scan(client, tenant_a, fake_dns)
     await run_agent_scan(
-        scan_id, job_id="job-1", deps=deps(db_factory, fake_dns, TargetSite(), ScriptedLLM([DEFAULT_PLAN]))
+        scan_id,
+        job_id="job-1",
+        deps=deps(db_factory, fake_dns, TargetSite(), ScriptedLLM([DEFAULT_PLAN])),
     )
-    before = (await client.get(f"/api/v1/scans/{scan_id}/findings?include_evidence=true", headers=tenant_a.headers())).json()
+    before = (
+        await client.get(
+            f"/api/v1/scans/{scan_id}/findings?include_evidence=true", headers=tenant_a.headers()
+        )
+    ).json()
 
-    assert await run_full_ai_pipeline(scan_id, session_factory=db_factory, llm=FailingLLM()) == "ai_unavailable"
+    assert (
+        await run_full_ai_pipeline(scan_id, session_factory=db_factory, llm=FailingLLM())
+        == "ai_unavailable"
+    )
     scan = await load_scan(db_factory, scan_id)
     assert scan.status == ScanStatus.completed
     async with db_factory() as db:
         statuses = set(
-            (await db.execute(select(AiAnalysis.status).where(AiAnalysis.scan_id == scan.id))).scalars()
+            (
+                await db.execute(select(AiAnalysis.status).where(AiAnalysis.scan_id == scan.id))
+            ).scalars()
         )
         versions = (
-            await db.execute(select(Report.version).where(Report.scan_id == scan.id, Report.format == ReportFormat.json))
-        ).scalars().all()
+            (
+                await db.execute(
+                    select(Report.version).where(
+                        Report.scan_id == scan.id, Report.format == ReportFormat.json
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
     assert statuses == {"failed"} and versions == [1]
 
     real_id = before[0]["id"]
-    assert await run_full_ai_pipeline(scan_id, session_factory=db_factory, llm=InventiveLLM(real_id)) == "enriched"
+    assert (
+        await run_full_ai_pipeline(scan_id, session_factory=db_factory, llm=InventiveLLM(real_id))
+        == "enriched"
+    )
     r = await client.get(f"/api/v1/scans/{scan_id}/report?format=json", headers=tenant_a.headers())
     report = r.json()
     assert r.headers["x-report-version"] == "2"
     assert report["ai_enrichment"]["analyses"]["prioritize"]["ranked_ids"] == [real_id]
     assert "Non-authoritative" in report["ai_enrichment"]["disclaimer"]
     assert report["summary"]["total_findings"] == len(before)
-    after = (await client.get(f"/api/v1/scans/{scan_id}/findings?include_evidence=true", headers=tenant_a.headers())).json()
+    after = (
+        await client.get(
+            f"/api/v1/scans/{scan_id}/findings?include_evidence=true", headers=tenant_a.headers()
+        )
+    ).json()
     assert after == before  # AI never modifies scanner findings or evidence

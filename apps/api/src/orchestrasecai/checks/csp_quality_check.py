@@ -42,7 +42,9 @@ class CspQualityCheck(SecurityCheck):
         directives = _parse_csp(csp)
         findings: list[FindingDraft] = []
 
-        def add(plugin_id: str, severity: str, title: str, description: str, directive: str) -> None:
+        def add(
+            plugin_id: str, severity: str, title: str, description: str, directive: str
+        ) -> None:
             findings.append(
                 FindingDraft(
                     plugin_id=plugin_id,
@@ -54,7 +56,10 @@ class CspQualityCheck(SecurityCheck):
                     evidence=[
                         {
                             "evidence_type": "http_response",
-                            "payload": {"directive": directive, "sources": directives.get(directive, [])},
+                            "payload": {
+                                "directive": directive,
+                                "sources": directives.get(directive, []),
+                            },
                         }
                     ],
                 )

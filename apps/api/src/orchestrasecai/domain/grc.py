@@ -1,4 +1,5 @@
 """Deterministic GRC primitives; not an official regulatory scoring method."""
+
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -52,7 +53,6 @@ def calculate_readiness(assessments: list[ControlAssessment]) -> Readiness:
         applicable=applicable,
         excluded=excluded,
         validated=validated,
-        readiness_percent=100 * (compliant + 0.5 * partial) / applicable
-        if applicable else None,
+        readiness_percent=100 * (compliant + 0.5 * partial) / applicable if applicable else None,
         coverage_percent=100 * validated / applicable if applicable else None,
     )

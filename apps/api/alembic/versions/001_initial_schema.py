@@ -6,16 +6,17 @@ Create Date: 2026-06-04
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from alembic import op
+
 revision: str = "001"
-down_revision: Union[str, None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -32,7 +33,12 @@ def upgrade() -> None:
     op.create_table(
         "users",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("org_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("organizations.id"), nullable=False),
+        sa.Column(
+            "org_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("organizations.id"),
+            nullable=False,
+        ),
         sa.Column("email", sa.String(255), unique=True, nullable=False),
         sa.Column("password_hash", sa.String(255), nullable=False),
         sa.Column("is_active", sa.Boolean, server_default="true"),
@@ -44,7 +50,12 @@ def upgrade() -> None:
     op.create_table(
         "projects",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("org_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("organizations.id"), nullable=False),
+        sa.Column(
+            "org_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("organizations.id"),
+            nullable=False,
+        ),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("description", sa.Text),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now()),
@@ -53,7 +64,12 @@ def upgrade() -> None:
     op.create_table(
         "scan_policies",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("org_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("organizations.id"), nullable=False),
+        sa.Column(
+            "org_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("organizations.id"),
+            nullable=False,
+        ),
         sa.Column("name", sa.String(255), server_default="Default"),
         sa.Column("max_pages", sa.Integer, server_default="50"),
         sa.Column("max_depth", sa.Integer, server_default="3"),
@@ -66,8 +82,18 @@ def upgrade() -> None:
     op.create_table(
         "scan_targets",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("org_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("organizations.id"), nullable=False),
-        sa.Column("project_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("projects.id"), nullable=False),
+        sa.Column(
+            "org_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("organizations.id"),
+            nullable=False,
+        ),
+        sa.Column(
+            "project_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("projects.id"),
+            nullable=False,
+        ),
         sa.Column("base_url", sa.Text, nullable=False),
         sa.Column("allowed_hosts", postgresql.ARRAY(sa.Text), server_default="{}"),
         sa.Column("verification_status", sa.String(50), server_default="unverified"),
@@ -78,9 +104,18 @@ def upgrade() -> None:
     op.create_table(
         "scans",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("org_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("organizations.id"), nullable=False),
-        sa.Column("scan_target_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scan_targets.id")),
-        sa.Column("scan_policy_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scan_policies.id")),
+        sa.Column(
+            "org_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("organizations.id"),
+            nullable=False,
+        ),
+        sa.Column(
+            "scan_target_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scan_targets.id")
+        ),
+        sa.Column(
+            "scan_policy_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scan_policies.id")
+        ),
         sa.Column("status", sa.String(50), server_default="queued"),
         sa.Column("plugin_ids", postgresql.JSONB, server_default="[]"),
         sa.Column("started_at", sa.DateTime(timezone=True)),
@@ -95,7 +130,9 @@ def upgrade() -> None:
     op.create_table(
         "crawl_pages",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("scan_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scans.id"), nullable=False),
+        sa.Column(
+            "scan_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scans.id"), nullable=False
+        ),
         sa.Column("url", sa.Text, nullable=False),
         sa.Column("final_url", sa.Text),
         sa.Column("status_code", sa.Integer),

@@ -31,7 +31,9 @@ def upgrade() -> None:
         sa.Column("org_id", sa.Uuid(), nullable=False),
         sa.Column("assessment_id", sa.Uuid(), nullable=False),
         sa.Column("embedding", Vector(384), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.ForeignKeyConstraint(
             ["org_id", "assessment_id", "artifact_id", "ordinal"],
             [
@@ -61,7 +63,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("grc_artifact_embeddings")
-    op.drop_constraint(
-        "uq_grc_artifact_chunk_tenant_scope", "grc_artifact_chunks", type_="unique"
-    )
+    op.drop_constraint("uq_grc_artifact_chunk_tenant_scope", "grc_artifact_chunks", type_="unique")
     # The vector extension may be used by other features and is left installed.

@@ -70,11 +70,20 @@ class Citation(Strict):
 
 class ModelProposal(Strict):
     recommendation: Literal["supported", "gap", "needs_review"]
-    rationale: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    rationale: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+    ]
     citations: list[Citation] = Field(min_length=1, max_length=5)
-    missing_evidence: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]] = Field(default_factory=list, max_length=5)
-    contradictory_evidence: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]] = Field(default_factory=list, max_length=5)
-    uncertainty: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] | None = None
+    missing_evidence: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    ] = Field(default_factory=list, max_length=5)
+    contradictory_evidence: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    ] = Field(default_factory=list, max_length=5)
+    uncertainty: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+        | None
+    ) = None
 
 
 class ProposalOut(Strict):
@@ -215,8 +224,15 @@ async def generate_proposal(
         for row in candidates
     ]
     prompt = json.dumps(
-        {"control": {"code": control.code, "title": control.title, "description": control.description},
-         "query": query, "sources": source},
+        {
+            "control": {
+                "code": control.code,
+                "title": control.title,
+                "description": control.description,
+            },
+            "query": query,
+            "sources": source,
+        },
         ensure_ascii=False,
     )
     await db.rollback()  # Never hold an assessment lock or DB connection during inference.
@@ -244,7 +260,10 @@ async def generate_proposal(
                 "contradictory_evidence": [],
                 "uncertainty": "The synthetic result does not establish control compliance.",
                 "citations": [
-                    {"artifact_id": str(candidates[0]["artifact_id"]), "ordinal": candidates[0]["ordinal"]}
+                    {
+                        "artifact_id": str(candidates[0]["artifact_id"]),
+                        "ordinal": candidates[0]["ordinal"],
+                    }
                 ],
             },
         )
@@ -275,15 +294,17 @@ async def generate_proposal(
     for citation in generation.output.citations:
         row = offered[(citation.artifact_id, citation.ordinal)]
         artifact = fresh[citation.artifact_id]
-        cited_rows.append({
-            "artifact_id": str(citation.artifact_id),
-            "ordinal": citation.ordinal,
-            "evidence_revision_id": str(artifact.evidence_revision_id),
-            "sha256": artifact.sha256,
-            "page": row["page"],
-            "section": row["section"],
-            "excerpt": row["text"][:300],
-        })
+        cited_rows.append(
+            {
+                "artifact_id": str(citation.artifact_id),
+                "ordinal": citation.ordinal,
+                "evidence_revision_id": str(artifact.evidence_revision_id),
+                "sha256": artifact.sha256,
+                "page": row["page"],
+                "section": row["section"],
+                "excerpt": row["text"][:300],
+            }
+        )
     result = {
         "recommendation": generation.output.recommendation,
         "rationale": generation.output.rationale,
@@ -305,12 +326,14 @@ async def generate_proposal(
         db.add(record)
     else:
         record = await db.scalar(
-            select(GrcProposal).where(
+            select(GrcProposal)
+            .where(
                 GrcProposal.id == queued[0],
                 GrcProposal.org_id == actor.org_id,
                 GrcProposal.status == "running",
                 GrcProposal.lease_token == queued[1],
-            ).with_for_update()
+            )
+            .with_for_update()
         )
         if record is None:
             raise HTTPException(409, "Proposal job changed during inference")
@@ -324,7 +347,12 @@ async def generate_proposal(
     record.prompt_version = generation.prompt_version
     await db.flush()
     await log_audit(
-        db, actor.org_id, actor.id, "grc.proposal.create", "grc_proposal", str(record.id),
+        db,
+        actor.org_id,
+        actor.id,
+        "grc.proposal.create",
+        "grc_proposal",
+        str(record.id),
         metadata={"provider_id": generation.provider_id, "citation_count": len(cited_rows)},
     )
     return record
@@ -338,8 +366,13 @@ async def propose(
         return await get_current_user(request, session)
 
     record = await generate_proposal(
-        assessment_id, control_id, body.query, db, user,
-        lambda: proposal_gateway(request), reload_actor,
+        assessment_id,
+        control_id,
+        body.query,
+        db,
+        user,
+        lambda: proposal_gateway(request),
+        reload_actor,
     )
     response = await _out(db, record)
     await db.commit()
@@ -353,20 +386,25 @@ async def submit_proposal_job(
     context = await load_assessment(db, user.org_id, assessment_id)
     await load_control(db, context.version.id, control_id)
     record = GrcProposal(
-        org_id=user.org_id, assessment_id=assessment_id, version_id=context.version.id,
-        control_id=control_id, requested_by=user.id, query=body.query, status="queued",
+        org_id=user.org_id,
+        assessment_id=assessment_id,
+        version_id=context.version.id,
+        control_id=control_id,
+        requested_by=user.id,
+        query=body.query,
+        status="queued",
     )
     db.add(record)
     await db.flush()
-    await log_audit(
-        db, user.org_id, user.id, "grc.proposal.queue", "grc_proposal", str(record.id)
-    )
+    await log_audit(db, user.org_id, user.id, "grc.proposal.queue", "grc_proposal", str(record.id))
     response = _job_out(record)
     await db.commit()
     try:
         pool = await create_pool(RedisSettings.from_dsn(get_settings().redis_url))
         try:
-            await pool.enqueue_job("run_grc_proposal_task", str(record.id), _job_id=f"grc:{record.id}:1")
+            await pool.enqueue_job(
+                "run_grc_proposal_task", str(record.id), _job_id=f"grc:{record.id}:1"
+            )
         finally:
             await pool.aclose()
     except Exception as error:  # noqa: BLE001 - committed queue row is recovered by worker cron
@@ -379,10 +417,13 @@ async def get_proposal_job(
     assessment_id: UUID, job_id: UUID, db: DB, user: Reader
 ) -> ProposalJobOut:
     await load_assessment(db, user.org_id, assessment_id)
-    record = await db.scalar(select(GrcProposal).where(
-        GrcProposal.id == job_id, GrcProposal.org_id == user.org_id,
-        GrcProposal.assessment_id == assessment_id,
-    ))
+    record = await db.scalar(
+        select(GrcProposal).where(
+            GrcProposal.id == job_id,
+            GrcProposal.org_id == user.org_id,
+            GrcProposal.assessment_id == assessment_id,
+        )
+    )
     if record is None:
         raise HTTPException(404, "Proposal job not found")
     return _job_out(record)
@@ -393,10 +434,15 @@ async def cancel_proposal_job(
     assessment_id: UUID, job_id: UUID, db: DB, user: Writer
 ) -> ProposalJobOut:
     await load_assessment(db, user.org_id, assessment_id)
-    record = await db.scalar(select(GrcProposal).where(
-        GrcProposal.id == job_id, GrcProposal.org_id == user.org_id,
-        GrcProposal.assessment_id == assessment_id,
-    ).with_for_update())
+    record = await db.scalar(
+        select(GrcProposal)
+        .where(
+            GrcProposal.id == job_id,
+            GrcProposal.org_id == user.org_id,
+            GrcProposal.assessment_id == assessment_id,
+        )
+        .with_for_update()
+    )
     if record is None:
         raise HTTPException(404, "Proposal job not found")
     if record.status not in {"queued", "running"}:
@@ -405,24 +451,22 @@ async def cancel_proposal_job(
     record.finished_at = datetime.now(UTC)
     record.lease_token = None
     record.lease_until = None
-    await log_audit(
-        db, user.org_id, user.id, "grc.proposal.cancel", "grc_proposal", str(record.id)
-    )
+    await log_audit(db, user.org_id, user.id, "grc.proposal.cancel", "grc_proposal", str(record.id))
     await db.flush()
     return _job_out(record)
 
 
 @router.get("/proposals/{proposal_id}")
-async def get_proposal(
-    assessment_id: UUID, proposal_id: UUID, db: DB, user: Reader
-) -> ProposalOut:
+async def get_proposal(assessment_id: UUID, proposal_id: UUID, db: DB, user: Reader) -> ProposalOut:
     await load_assessment(db, user.org_id, assessment_id)
-    record = await db.scalar(select(GrcProposal).where(
-        GrcProposal.org_id == user.org_id,
-        GrcProposal.assessment_id == assessment_id,
-        GrcProposal.id == proposal_id,
-        GrcProposal.status == "succeeded",
-    ))
+    record = await db.scalar(
+        select(GrcProposal).where(
+            GrcProposal.org_id == user.org_id,
+            GrcProposal.assessment_id == assessment_id,
+            GrcProposal.id == proposal_id,
+            GrcProposal.status == "succeeded",
+        )
+    )
     if record is None:
         raise HTTPException(404, "Proposal not found")
     return await _out(db, record)

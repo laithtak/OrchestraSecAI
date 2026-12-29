@@ -195,7 +195,9 @@ class Scan(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
     scan_target_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scan_targets.id"), nullable=False)
-    scan_policy_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scan_policies.id"), nullable=False)
+    scan_policy_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("scan_policies.id"), nullable=False
+    )
     status: Mapped[ScanStatus] = mapped_column(
         _str_enum(ScanStatus), default=ScanStatus.queued, nullable=False
     )
@@ -221,16 +223,16 @@ class Scan(Base):
 
     target: Mapped["ScanTarget"] = relationship()
     policy: Mapped["ScanPolicy"] = relationship()
-    agent_session: Mapped["AgentSession | None"] = relationship(back_populates="scan", uselist=False)
+    agent_session: Mapped["AgentSession | None"] = relationship(
+        back_populates="scan", uselist=False
+    )
 
 
 class AgentSession(Base):
     __tablename__ = "agent_sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    scan_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("scans.id"), unique=True, nullable=False
-    )
+    scan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scans.id"), unique=True, nullable=False)
     mission: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[AgentSessionStatus] = mapped_column(
         _str_enum(AgentSessionStatus), default=AgentSessionStatus.running
@@ -261,7 +263,9 @@ class CrawlPage(Base):
     parent_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     headers: Mapped[dict] = mapped_column(JSONB, default=dict)
     body_snippet: Mapped[str | None] = mapped_column(Text, nullable=True)
-    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    discovered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class ScanCheckRun(Base):
@@ -277,7 +281,9 @@ class ScanCheckRun(Base):
 
 class Finding(Base):
     __tablename__ = "findings"
-    __table_args__ = (UniqueConstraint("scan_id", "fingerprint", name="uq_findings_scan_fingerprint"),)
+    __table_args__ = (
+        UniqueConstraint("scan_id", "fingerprint", name="uq_findings_scan_fingerprint"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     scan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scans.id"), nullable=False)
@@ -292,7 +298,9 @@ class Finding(Base):
     remediation: Mapped[str | None] = mapped_column(Text, nullable=True)
     check_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     check_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    status: Mapped[FindingStatus] = mapped_column(_str_enum(FindingStatus), default=FindingStatus.open)
+    status: Mapped[FindingStatus] = mapped_column(
+        _str_enum(FindingStatus), default=FindingStatus.open
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     evidence: Mapped[list["FindingEvidence"]] = relationship(back_populates="finding")
@@ -337,4 +345,6 @@ class Report(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     generator: Mapped[str | None] = mapped_column(String(50), nullable=True)
     content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

@@ -6,16 +6,17 @@ Create Date: 2026-06-22
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from alembic import op
+
 revision: str = "002"
-down_revision: Union[str, None] = "001"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = "001"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -26,7 +27,9 @@ def upgrade() -> None:
     op.create_table(
         "agent_sessions",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("scan_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scans.id"), nullable=False),
+        sa.Column(
+            "scan_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("scans.id"), nullable=False
+        ),
         sa.Column("mission", sa.Text(), nullable=False),
         sa.Column("status", sa.String(50), server_default="running", nullable=False),
         sa.Column("iteration", sa.Integer(), server_default="0", nullable=False),
@@ -39,15 +42,11 @@ def upgrade() -> None:
     )
     op.create_index("ix_agent_sessions_scan_id", "agent_sessions", ["scan_id"])
 
-    op.execute(
-        "UPDATE scans SET status = 'agent_running' WHERE status IN ('crawling', 'scanning')"
-    )
+    op.execute("UPDATE scans SET status = 'agent_running' WHERE status IN ('crawling', 'scanning')")
 
 
 def downgrade() -> None:
     op.drop_index("ix_agent_sessions_scan_id", table_name="agent_sessions")
     op.drop_table("agent_sessions")
     op.drop_column("scans", "mission")
-    op.execute(
-        "UPDATE scans SET status = 'scanning' WHERE status = 'agent_running'"
-    )
+    op.execute("UPDATE scans SET status = 'scanning' WHERE status = 'agent_running'")

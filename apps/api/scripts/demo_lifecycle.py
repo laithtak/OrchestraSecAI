@@ -99,11 +99,15 @@ async def main() -> int:
             print("Seed admin user not found; enable SEED_ENABLED on a fresh database.")
             return 1
         project = (
-            await db.execute(select(Project).where(Project.org_id == user.org_id))
-        ).scalars().first()
+            (await db.execute(select(Project).where(Project.org_id == user.org_id)))
+            .scalars()
+            .first()
+        )
         policy = (
-            await db.execute(select(ScanPolicy).where(ScanPolicy.org_id == user.org_id))
-        ).scalars().first()
+            (await db.execute(select(ScanPolicy).where(ScanPolicy.org_id == user.org_id)))
+            .scalars()
+            .first()
+        )
     headers = {
         "Authorization": "Bearer "
         + create_access_token(str(user.id), str(user.org_id), user.role.value)

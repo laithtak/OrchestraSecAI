@@ -26,11 +26,13 @@ def upgrade() -> None:
         sa.Column("language_confidence", sa.Numeric(4, 3), nullable=False, server_default="0"),
     )
     op.create_check_constraint(
-        "ck_grc_artifact_chunk_language", "grc_artifact_chunks",
+        "ck_grc_artifact_chunk_language",
+        "grc_artifact_chunks",
         "language IN ('en', 'ar', 'unknown')",
     )
     op.create_check_constraint(
-        "ck_grc_artifact_chunk_language_confidence", "grc_artifact_chunks",
+        "ck_grc_artifact_chunk_language_confidence",
+        "grc_artifact_chunks",
         "language_confidence BETWEEN 0 AND 1",
     )
 

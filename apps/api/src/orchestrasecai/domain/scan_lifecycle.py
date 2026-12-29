@@ -153,9 +153,7 @@ async def claim_for_execution(
             lease_expires_at=lease,
             worker_job_id=job_id,
             started_at=func.coalesce(Scan.started_at, now),
-            deadline_at=func.coalesce(
-                Scan.deadline_at, now + timedelta(seconds=timeout_seconds)
-            ),
+            deadline_at=func.coalesce(Scan.deadline_at, now + timedelta(seconds=timeout_seconds)),
         )
         .returning(Scan.id)
         .execution_options(synchronize_session=False)

@@ -25,12 +25,14 @@ EPSS = (
 def test_read_current_publisher_formats():
     kev = parse_advisory_feed(
         AdvisorySource.cisa_kev,
-        json.dumps({
-            "catalogVersion": "2026.06.20",
-            "dateReleased": "2026-06-20T15:10:00+00:00",
-            "count": 1,
-            "vulnerabilities": [{"cveID": CVE}],
-        }).encode(),
+        json.dumps(
+            {
+                "catalogVersion": "2026.06.20",
+                "dateReleased": "2026-06-20T15:10:00+00:00",
+                "count": 1,
+                "vulnerabilities": [{"cveID": CVE}],
+            }
+        ).encode(),
     )
     assert kev.shards[advisory_shard(CVE)] == {CVE: {}}
     epss = parse_advisory_feed(AdvisorySource.first_epss, gzip.compress(EPSS))
@@ -38,13 +40,16 @@ def test_read_current_publisher_formats():
     assert epss.shards[advisory_shard(CVE)][CVE] == {"score": 0.0201, "percentile": 0.7019}
 
 
-@pytest.mark.parametrize("raw", [
-    b"empty",
-    EPSS.replace(b"0.02010", b"NaN"),
-    EPSS.replace(b"0.70190", b"1.1"),
-    EPSS + b"CVE-2026-12345,0,0\n",
-    EPSS.splitlines(keepends=True)[0],
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"empty",
+        EPSS.replace(b"0.02010", b"NaN"),
+        EPSS.replace(b"0.70190", b"1.1"),
+        EPSS + b"CVE-2026-12345,0,0\n",
+        EPSS.splitlines(keepends=True)[0],
+    ],
+)
 def test_rejects_invalid_scores_metadata_and_duplicates(raw):
     with pytest.raises(InvalidAdvisoryFeed):
         parse_advisory_feed(AdvisorySource.first_epss, gzip.compress(raw))
@@ -86,12 +91,15 @@ async def test_fetch_pins_host_and_accepts_single_relative_publisher_redirect():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("location", [
-    "https://epss.empiricalsecurity.com/epss_scores-2026-06-20.csv.gz",
-    "//localhost/epss_scores-2026-06-20.csv.gz",
-    "admin/config",
-    "epss_scores-2026-06-20.csv.gz?include=asset",
-])
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://epss.empiricalsecurity.com/epss_scores-2026-06-20.csv.gz",
+        "//localhost/epss_scores-2026-06-20.csv.gz",
+        "admin/config",
+        "epss_scores-2026-06-20.csv.gz?include=asset",
+    ],
+)
 async def test_rejects_unexpected_redirect_before_second_request(location):
     visited = []
 
@@ -113,5 +121,7 @@ async def test_rejects_transport_partial_content_even_for_well_formed_fixture():
 
     with pytest.raises(InvalidAdvisoryFeed, match="complete"):
         await fetch_advisory_feed(
-            AdvisorySource.first_epss, inner=httpx.MockTransport(partial_response), resolver=_resolver
+            AdvisorySource.first_epss,
+            inner=httpx.MockTransport(partial_response),
+            resolver=_resolver,
         )

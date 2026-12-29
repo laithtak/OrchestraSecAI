@@ -16,9 +16,7 @@ depends_on = None
 
 
 def _assessment_guard(tenant_scoped: bool) -> None:
-    catalog = (
-        "JOIN grc_frameworks AS f ON f.id = v.framework_id" if tenant_scoped else ""
-    )
+    catalog = "JOIN grc_frameworks AS f ON f.id = v.framework_id" if tenant_scoped else ""
     tenancy = "AND (f.org_id IS NULL OR f.org_id = NEW.org_id)" if tenant_scoped else ""
     op.execute(f"""
         CREATE OR REPLACE FUNCTION grc_require_published_version()
@@ -46,10 +44,20 @@ def upgrade() -> None:
         "ck_grc_org_framework_synthetic", "grc_frameworks", "org_id IS NULL OR synthetic"
     )
     op.drop_constraint("grc_frameworks_key_key", "grc_frameworks", type_="unique")
-    op.create_index("uq_grc_framework_public_key", "grc_frameworks", ["key"], unique=True,
-                    postgresql_where=sa.text("org_id IS NULL"))
-    op.create_index("uq_grc_framework_org_key", "grc_frameworks", ["org_id", "key"], unique=True,
-                    postgresql_where=sa.text("org_id IS NOT NULL"))
+    op.create_index(
+        "uq_grc_framework_public_key",
+        "grc_frameworks",
+        ["key"],
+        unique=True,
+        postgresql_where=sa.text("org_id IS NULL"),
+    )
+    op.create_index(
+        "uq_grc_framework_org_key",
+        "grc_frameworks",
+        ["org_id", "key"],
+        unique=True,
+        postgresql_where=sa.text("org_id IS NOT NULL"),
+    )
     _assessment_guard(tenant_scoped=True)
 
     op.create_table(
@@ -59,20 +67,34 @@ def upgrade() -> None:
         sa.Column("document", JSONB(), nullable=False),
         sa.Column("sha256", sa.String(64), nullable=False),
         sa.Column("created_by", sa.UUID(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.ForeignKeyConstraint(["org_id", "created_by"], ["users.org_id", "users.id"]),
         sa.UniqueConstraint("org_id", "id", name="uq_grc_catalog_draft_org_id"),
         sa.CheckConstraint("sha256 ~ '^[a-f0-9]{64}$'", name="ck_grc_catalog_sha256"),
     )
-    op.create_index("ix_grc_catalog_drafts_org_created", "grc_catalog_drafts", ["org_id", "created_at", "id"])
+    op.create_index(
+        "ix_grc_catalog_drafts_org_created", "grc_catalog_drafts", ["org_id", "created_at", "id"]
+    )
     op.create_table(
         "grc_catalog_publications",
         sa.Column("draft_id", sa.UUID(), primary_key=True),
         sa.Column("org_id", sa.UUID(), nullable=False),
-        sa.Column("version_id", sa.UUID(), sa.ForeignKey("grc_framework_versions.id"), unique=True, nullable=False),
+        sa.Column(
+            "version_id",
+            sa.UUID(),
+            sa.ForeignKey("grc_framework_versions.id"),
+            unique=True,
+            nullable=False,
+        ),
         sa.Column("published_by", sa.UUID(), nullable=False),
-        sa.Column("published_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.ForeignKeyConstraint(["org_id", "draft_id"], ["grc_catalog_drafts.org_id", "grc_catalog_drafts.id"]),
+        sa.Column(
+            "published_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
+        sa.ForeignKeyConstraint(
+            ["org_id", "draft_id"], ["grc_catalog_drafts.org_id", "grc_catalog_drafts.id"]
+        ),
         sa.ForeignKeyConstraint(["org_id", "published_by"], ["users.org_id", "users.id"]),
     )
     for table in ("grc_catalog_drafts", "grc_catalog_publications"):

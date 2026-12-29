@@ -51,7 +51,9 @@ class CatalogDocument(Input):
             active = {code}
             while parent is not None:
                 if parent in active or parent not in parents:
-                    raise ValueError("Control hierarchy must reference existing controls without cycles")
+                    raise ValueError(
+                        "Control hierarchy must reference existing controls without cycles"
+                    )
                 active.add(parent)
                 parent = parents[parent]
         return self
