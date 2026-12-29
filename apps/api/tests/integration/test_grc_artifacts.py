@@ -25,6 +25,18 @@ BASE = "/api/v1/grc"
 DOCUMENT = b"quarterly access review enabled with synthetic personnel data"
 
 
+async def process_fixture(db_factory, artifact_id):
+    # Other tests index synthetic quarantined rows without backing objects.
+    # Exercise the real SKIP LOCKED claim without consuming their work.
+    async with db_factory.begin() as guard:
+        await guard.execute(
+            select(GrcArtifact.id)
+            .where(GrcArtifact.status == "quarantined", GrcArtifact.id != UUID(artifact_id))
+            .with_for_update(skip_locked=True)
+        )
+        assert await worker.process_grc_artifact_task({})
+
+
 class MemoryStore:
     def __init__(self):
         self.objects = {}
@@ -98,7 +110,7 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
         "evidence_revision_ids": [artifact["evidence_revision_id"]],
     }
     assert (await client.post(conclusion_path, headers=author, json=conclusion)).status_code == 409
-    assert await worker.process_grc_artifact_task({})
+    await process_fixture(db_factory, artifact["id"])
     preview = await client.get(f"{artifact_path}/preview", headers=author)
     assert preview.json() == {"text": DOCUMENT.decode(), "truncated": False}
     download = await client.get(f"{artifact_path}/download", headers=author)
@@ -173,7 +185,7 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
 
     monkeypatch.setattr(worker, "malware_scan", scanner_reject)
     rejected = await new_artifact("revised.txt", b"synthetic rejected file")
-    assert await worker.process_grc_artifact_task({})
+    await process_fixture(db_factory, rejected["id"])
     assert (
         await client.get(f"{path}/artifacts/{rejected['id']}/download", headers=author)
     ).status_code == 409
