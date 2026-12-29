@@ -98,6 +98,8 @@ async def process_grc_artifact_task(_ctx) -> bool:
             .where(GrcArtifact.id == artifact.id, GrcArtifact.lease_token == lease)
             .values(status=status, lease_token=None, lease_until=None)
         )
+    if status == "ready" and _ctx.get("redis") is not None:
+        await _ctx["redis"].enqueue_job("embed_grc_artifact_task", str(artifact.id))
     return True
 
 
@@ -201,3 +203,81 @@ async def purge_grc_artifact_task(_ctx) -> bool:
             db, claimed.org_id, None, "grc.artifact.retention_purge", "grc_artifact", str(claimed.id)
         )
     return True
+
+
+async def embed_grc_artifact_task(ctx, artifact_id: str) -> bool:
+    """Embed one current chunk, then queue the next; ARQ retries failed calls."""
+    from uuid import UUID
+
+    from redis.asyncio import Redis
+    from sqlalchemy import exists
+
+    from orchestrasecai.ai.grc_gateway.budget import RedisBudget
+    from orchestrasecai.ai.grc_gateway.embeddings import embed_private_text
+    from orchestrasecai.ai.grc_gateway.policy import load_deployment_policy
+    from orchestrasecai.ai.grc_gateway.tenant import load_tenant_policy
+    from orchestrasecai.api.services.grc import database_now, latest_evidence
+    from orchestrasecai.api.services.grc_artifacts import persist_chunk_embeddings
+    from orchestrasecai.config import get_settings
+    from orchestrasecai.persistence.tables.grc import GrcAssessment
+    from orchestrasecai.persistence.tables.grc_artifact import GrcArtifactEmbedding
+
+    artifact_uuid = UUID(artifact_id)
+    async with async_session_factory() as db:
+        artifact = await db.get(GrcArtifact, artifact_uuid)
+        if artifact is None or artifact.status != "ready":
+            return False
+        assessment = await db.get(GrcAssessment, artifact.assessment_id)
+        if assessment is None or assessment.org_id != artifact.org_id:
+            return False
+        now = await database_now(db)
+        current = (
+            latest_evidence(assessment)
+            .with_only_columns(GrcEvidenceRevision.id)
+            .where(GrcEvidenceRevision.expires_at > now)
+        )
+        if artifact.evidence_revision_id not in set(await db.scalars(current)):
+            return False
+        deployment = load_deployment_policy()
+        tenant = await load_tenant_policy(artifact.org_id) or deployment.default_policy()
+        deployment.validate_tenant_policy(artifact.org_id, tenant)
+        route = tenant.routes.get("artifact_embedding")
+        if route is None or route.fallback is not None:
+            return False
+        provider = deployment.providers(artifact.org_id)[route.primary]
+        model_id = f"{provider.id}@{provider.model}"
+        if len(model_id) > 80:
+            return False
+        chunk = await db.scalar(
+            select(GrcArtifactChunk)
+            .where(
+                GrcArtifactChunk.artifact_id == artifact_uuid,
+                ~exists().where(
+                    GrcArtifactEmbedding.artifact_id == GrcArtifactChunk.artifact_id,
+                    GrcArtifactEmbedding.ordinal == GrcArtifactChunk.ordinal,
+                    GrcArtifactEmbedding.model_id == model_id,
+                ),
+            )
+            .order_by(GrcArtifactChunk.ordinal)
+            .limit(1)
+        )
+        if chunk is None:
+            return False
+        ordinal, content = chunk.ordinal, chunk.content
+
+    redis = Redis.from_url(get_settings().redis_url)
+    try:
+        model_id, vector = await embed_private_text(
+            org_id=artifact.org_id, text=content, deployment=deployment,
+            tenant=tenant, budget=RedisBudget(redis),
+        )
+        async with async_session_factory.begin() as db:
+            assessment = await db.get(GrcAssessment, artifact.assessment_id)
+            if assessment is None:
+                return False
+            await persist_chunk_embeddings(db, assessment, artifact_uuid, model_id, [(ordinal, vector)])
+        if ctx.get("redis") is not None:
+            await ctx["redis"].enqueue_job("embed_grc_artifact_task", artifact_id)
+        return True
+    finally:
+        await redis.aclose()
