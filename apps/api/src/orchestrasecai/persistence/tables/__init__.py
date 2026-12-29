@@ -36,6 +36,7 @@ from orchestrasecai.persistence.tables.grc_artifact import (
 )
 from orchestrasecai.persistence.tables.grc_catalog import GrcCatalogDraft, GrcCatalogPublication
 from orchestrasecai.persistence.tables.grc_proposal import GrcProposal
+from orchestrasecai.persistence.tables.grc_risk import GrcRisk, GrcRiskEvent
 from orchestrasecai.persistence.tables.vulnerability_imports import (
     ImportedFinding,
     ImportedFindingObservation,
@@ -76,6 +77,8 @@ __all__ = [
     "GrcProposal",
     "GrcRemediation",
     "GrcReview",
+    "GrcRisk",
+    "GrcRiskEvent",
     "ImportedFinding",
     "ImportedFindingObservation",
     "Organization",

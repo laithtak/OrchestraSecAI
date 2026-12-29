@@ -12,6 +12,11 @@ from orchestrasecai.api.v1 import grc_proposals
 from orchestrasecai.persistence.tables.grc import GrcConclusion
 from orchestrasecai.persistence.tables.grc_artifact import GrcArtifact, GrcArtifactChunk
 from orchestrasecai.persistence.tables.grc_proposal import GrcProposal
+from orchestrasecai.workers.tasks import grc_proposals as proposal_worker
+from orchestrasecai.workers.tasks.grc_proposals import (
+    reconcile_grc_proposal_jobs_task,
+    run_grc_proposal_task,
+)
 
 pytestmark = pytest.mark.asyncio
 BASE = "/api/v1/grc"
@@ -20,6 +25,7 @@ BASE = "/api/v1/grc"
 async def test_proposal_citations_are_current_scoped_and_never_approve(
     api, db_factory, tenant_a, tenant_b, monkeypatch
 ):
+    monkeypatch.setattr(proposal_worker, "async_session_factory", db_factory)
     client, _ = api
     author = tenant_a.headers("analyst")
     framework = (await client.get(f"{BASE}/frameworks", headers=author)).json()["items"][0]
@@ -100,6 +106,29 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
 
     own = await client.get(f"{path}/proposals/{proposal['id']}", headers=author)
     assert own.status_code == 200
+    class FakePool:
+        async def enqueue_job(self, *_args, **_kwargs):
+            return None
+
+        async def aclose(self):
+            return None
+
+    async def fake_pool(*_args):
+        return FakePool()
+
+    monkeypatch.setattr(grc_proposals, "create_pool", fake_pool)
+    monkeypatch.setattr(proposal_worker, "Gateway", lambda *_args: fake)
+    monkeypatch.setattr(proposal_worker, "load_deployment_policy", lambda: None)
+    queued = await client.post(
+        f"{path}/controls/{control['id']}/proposal-jobs",
+        headers=author, json={"query": "access review"},
+    )
+    assert queued.status_code == 202, queued.text
+    queued_id = queued.json()["id"]
+    assert await run_grc_proposal_task({"redis": object()}, queued_id) is True
+    completed = await client.get(f"{path}/proposal-jobs/{queued_id}", headers=author)
+    assert completed.json()["status"] == "succeeded"
+    assert (await client.get(f"{path}/proposals/{queued_id}", headers=author)).status_code == 200
     async with db_factory() as db:
         older = await db.get(GrcProposal, UUID(proposal["id"]))
         historical_id = uuid4()
@@ -143,3 +172,63 @@ async def test_proposal_citations_are_current_scoped_and_never_approve(
     assert stale.json()["current"] is False
     no_current = await client.post(proposal_path, headers=author, json={"query": "access review"})
     assert no_current.status_code == 409
+
+
+async def test_queued_proposal_is_tenant_scoped_and_cancelled_before_execution(
+    api, db_factory, tenant_a, tenant_b, monkeypatch,
+):
+    monkeypatch.setattr(proposal_worker, "async_session_factory", db_factory)
+    client, _ = api
+    author = tenant_a.headers("analyst")
+    framework = (await client.get(f"{BASE}/frameworks", headers=author)).json()["items"][0]
+    version = (await client.get(
+        f"{BASE}/frameworks/{framework['id']}/versions", headers=author
+    )).json()["items"][0]["id"]
+    assessment = (await client.post(
+        f"{BASE}/assessments", headers=author,
+        json={"title": "Queued proposal fixture", "version_id": version},
+    )).json()
+    path = f"{BASE}/assessments/{assessment['id']}"
+    control = (await client.get(f"{path}/controls", headers=author)).json()["items"][0]
+
+    class FakePool:
+        async def enqueue_job(self, *args, **kwargs):
+            assert args[0] == "run_grc_proposal_task"
+
+        async def aclose(self):
+            pass
+
+    async def fake_pool(*_args):
+        return FakePool()
+
+    monkeypatch.setattr(grc_proposals, "create_pool", fake_pool)
+    route = f"{path}/controls/{control['id']}/proposal-jobs"
+    assert (await client.post(route, headers=tenant_a.headers("viewer"), json={"query": "access review"})).status_code == 403
+    created = await client.post(route, headers=author, json={"query": "access review"})
+    assert created.status_code == 202, created.text
+    job = created.json()
+    assert job["status"] == "queued" and job["attempts"] == 0
+    job_path = f"{path}/proposal-jobs/{job['id']}"
+    assert (await client.get(job_path, headers=tenant_b.headers())).status_code == 404
+    assert (await client.post(f"{job_path}/cancel", headers=tenant_b.headers())).status_code == 404
+    cancelled = await client.post(f"{job_path}/cancel", headers=author)
+    assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+    assert (await client.post(f"{job_path}/cancel", headers=author)).status_code == 409
+    assert await run_grc_proposal_task({"redis": object()}, job["id"]) is False
+
+    retryable = await client.post(route, headers=author, json={"query": "missing evidence"})
+    assert retryable.status_code == 202
+    retry_id = retryable.json()["id"]
+    assert await run_grc_proposal_task({"redis": object()}, retry_id) is False
+    first = (await client.get(f"{path}/proposal-jobs/{retry_id}", headers=author)).json()
+    assert first["status"] == "queued" and first["attempts"] == 1
+    class FakeRedis:
+        async def enqueue_job(self, name, proposal_id, **kwargs):
+            assert name == "run_grc_proposal_task"
+            assert proposal_id == retry_id
+            assert kwargs["_job_id"].endswith(":2")
+
+    assert await reconcile_grc_proposal_jobs_task({"redis": FakeRedis()}) >= 1
+    assert await run_grc_proposal_task({"redis": object()}, retry_id) is False
+    second = (await client.get(f"{path}/proposal-jobs/{retry_id}", headers=author)).json()
+    assert second["status"] == "failed" and second["attempts"] == 2

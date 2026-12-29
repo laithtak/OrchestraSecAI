@@ -115,6 +115,46 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
     assert search.json()[0]["language_confidence"] == 0.0
     assert search.json()[0]["table_cells"] is None
     vector = [1.0] + [0.0] * 383  # deterministic synthetic vector; no provider or external data
+    from orchestrasecai.ai.grc_gateway import embeddings, policy
+    from orchestrasecai.ai.grc_gateway import tenant as tenant_policy
+    from orchestrasecai.ai.grc_gateway.policy import (
+        DeploymentPolicy,
+        ProviderConfig,
+        ProviderKind,
+        ProviderRoute,
+        TenantPolicy,
+    )
+
+    selected = TenantPolicy(routes={"artifact_embedding": ProviderRoute(primary="local")})
+    deployment = DeploymentPolicy(provider_configs=(ProviderConfig(
+        id="local", kind=ProviderKind.OPENAI_COMPATIBLE, model="embed-v1",
+        private=True, base_url="http://127.0.0.1:59002/v1",
+    ),))
+    async def tenant_settings(_org_id):
+        return selected
+
+    async def synthetic_embed(**_kwargs):
+        return "local@embed-v1", vector
+
+    class Queue:
+        def __init__(self):
+            self.jobs = []
+
+        async def enqueue_job(self, name, artifact_id):
+            self.jobs.append((name, artifact_id))
+
+    queue = Queue()
+    monkeypatch.setattr(tenant_policy, "load_tenant_policy", tenant_settings)
+    monkeypatch.setattr(policy, "load_deployment_policy", lambda: deployment)
+    monkeypatch.setattr(embeddings, "embed_private_text", synthetic_embed)
+    assert await worker.embed_grc_artifact_task({"redis": queue}, artifact["id"])
+    assert queue.jobs == [("embed_grc_artifact_task", artifact["id"])]
+    async with db_factory() as db:
+        assessment = await db.get(GrcAssessment, UUID(run.json()["id"]))
+        generated = await search_artifacts(
+            db, assessment, "unmatched", query_embedding=vector, model_id="local@embed-v1"
+        )
+        assert [hit["artifact_id"] for hit in generated] == [UUID(artifact["id"])]
     async with db_factory() as db:
         assessment = await db.get(GrcAssessment, UUID(run.json()["id"]))
         await persist_chunk_embeddings(
