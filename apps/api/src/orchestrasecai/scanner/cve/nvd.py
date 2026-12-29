@@ -57,11 +57,13 @@ class CveLookupService:
                 if metrics.get(key):
                     cvss = metrics[key][0].get("cvssData", {}).get("baseScore")
                     break
-            vulns.append({
-                "id": cve.get("id"),
-                "description": (cve.get("descriptions") or [{}])[0].get("value", ""),
-                "cvss": cvss,
-            })
+            vulns.append(
+                {
+                    "id": cve.get("id"),
+                    "description": (cve.get("descriptions") or [{}])[0].get("value", ""),
+                    "cvss": cvss,
+                }
+            )
 
         result = {"cpe": cpe_string, "cves": vulns, "total": len(vulns)}
         await redis.setex(key, CACHE_TTL_SECONDS, json.dumps(result))

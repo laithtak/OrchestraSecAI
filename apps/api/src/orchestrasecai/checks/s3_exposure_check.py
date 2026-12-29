@@ -76,9 +76,7 @@ class S3ExposureCheck(SecurityCheck):
                         plugin_id="s3_exposure.bucket_reference",
                         severity="info",
                         title="Cloud storage bucket reference",
-                        description=(
-                            f"Cloud storage URL {bucket_url} is referenced by {url}."
-                        ),
+                        description=(f"Cloud storage URL {bucket_url} is referenced by {url}."),
                         fingerprint=fp,
                         location={"url": url, "bucket_url": bucket_url, "status": status},
                         evidence=[

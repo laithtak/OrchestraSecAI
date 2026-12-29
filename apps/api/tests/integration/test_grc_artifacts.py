@@ -126,10 +126,18 @@ async def test_upload_requires_scanning_and_preserves_tenant_and_revision_bounda
     )
 
     selected = TenantPolicy(routes={"artifact_embedding": ProviderRoute(primary="local")})
-    deployment = DeploymentPolicy(provider_configs=(ProviderConfig(
-        id="local", kind=ProviderKind.OPENAI_COMPATIBLE, model="embed-v1",
-        private=True, base_url="http://127.0.0.1:59002/v1",
-    ),))
+    deployment = DeploymentPolicy(
+        provider_configs=(
+            ProviderConfig(
+                id="local",
+                kind=ProviderKind.OPENAI_COMPATIBLE,
+                model="embed-v1",
+                private=True,
+                base_url="http://127.0.0.1:59002/v1",
+            ),
+        )
+    )
+
     async def tenant_settings(_org_id):
         return selected
 
@@ -308,15 +316,17 @@ async def test_orphan_reconciliation_and_retention_keep_provenance(
         )
         db.add(artifact)
         await db.flush()
-        db.add(GrcArtifactChunk(
-            org_id=tenant_a.org_id,
-            assessment_id=assessment_id,
-            artifact_id=artifact_id,
-            ordinal=0,
-            page=1,
-            section="Fixture",
-            content=data.decode(),
-        ))
+        db.add(
+            GrcArtifactChunk(
+                org_id=tenant_a.org_id,
+                assessment_id=assessment_id,
+                artifact_id=artifact_id,
+                ordinal=0,
+                page=1,
+                section="Fixture",
+                content=data.decode(),
+            )
+        )
         active_evidence = GrcEvidence(
             org_id=tenant_a.org_id,
             assessment_id=assessment_id,
@@ -364,9 +374,9 @@ async def test_orphan_reconciliation_and_retention_keep_provenance(
     store.objects[active_key] = data
     async with db_factory() as db:
         with pytest.raises(DBAPIError):
-            await db.execute(delete(GrcArtifactChunk).where(
-                GrcArtifactChunk.artifact_id == artifact_id
-            ))
+            await db.execute(
+                delete(GrcArtifactChunk).where(GrcArtifactChunk.artifact_id == artifact_id)
+            )
         await db.rollback()
     assert await worker.reconcile_grc_upload_intent_task({})
     assert orphan_key not in store.objects
@@ -380,8 +390,10 @@ async def test_orphan_reconciliation_and_retention_keep_provenance(
         assert retained.sha256 == sha256(data).hexdigest()
         assert retained.status == "purged" and retained.purged_at is not None
         assert (await db.get(GrcArtifact, active_id)).status == "ready"
-        assert not list(await db.scalars(
-            select(GrcArtifactChunk).where(GrcArtifactChunk.artifact_id == artifact_id)
-        ))
+        assert not list(
+            await db.scalars(
+                select(GrcArtifactChunk).where(GrcArtifactChunk.artifact_id == artifact_id)
+            )
+        )
     path = f"{BASE}/assessments/{assessment_id}/artifacts/{artifact_id}"
     assert (await client.get(f"{path}/download", headers=author)).status_code == 409

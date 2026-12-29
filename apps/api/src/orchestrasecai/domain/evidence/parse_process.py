@@ -15,7 +15,8 @@ def main() -> int:
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     try:
         chunks = extract(
-            Path(sys.argv[1]), sys.argv[2],
+            Path(sys.argv[1]),
+            sys.argv[2],
             ocr_enabled=os.environ.get("GRC_OCR_ENABLED") == "1",
             ocr_language=os.environ.get("GRC_OCR_LANGUAGE", "eng"),
         )

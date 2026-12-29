@@ -28,7 +28,9 @@ async def run_grc_proposal_task(ctx, proposal_id: str) -> bool:
     now = datetime.now(UTC)
     lease = uuid4()
     async with async_session_factory.begin() as db:
-        record = await db.scalar(select(GrcProposal).where(GrcProposal.id == job_id).with_for_update())
+        record = await db.scalar(
+            select(GrcProposal).where(GrcProposal.id == job_id).with_for_update()
+        )
         if record is None or record.status not in {"queued", "running"}:
             return False
         if record.status == "running" and record.lease_until > now:
@@ -61,19 +63,32 @@ async def run_grc_proposal_task(ctx, proposal_id: str) -> bool:
     try:
         async with async_session_factory() as db:
             user = await reload_actor(db)
-            gateway = Gateway(load_deployment_policy(), RedisBudget(ctx["redis"]), load_tenant_policy)
+            gateway = Gateway(
+                load_deployment_policy(), RedisBudget(ctx["redis"]), load_tenant_policy
+            )
             await generate_proposal(
-                assessment_id, control_id, query, db, user, gateway, reload_actor,
+                assessment_id,
+                control_id,
+                query,
+                db,
+                user,
+                gateway,
+                reload_actor,
                 queued=(job_id, lease),
             )
             await db.commit()
         return True
     except Exception as error:  # noqa: BLE001 - persist bounded failure without leaking provider details
         async with async_session_factory.begin() as db:
-            record = await db.scalar(select(GrcProposal).where(
-                GrcProposal.id == job_id, GrcProposal.lease_token == lease,
-                GrcProposal.status == "running",
-            ).with_for_update())
+            record = await db.scalar(
+                select(GrcProposal)
+                .where(
+                    GrcProposal.id == job_id,
+                    GrcProposal.lease_token == lease,
+                    GrcProposal.status == "running",
+                )
+                .with_for_update()
+            )
             if record is None:
                 return False
             record.status = "failed" if record.attempts >= MAX_ATTEMPTS else "queued"
@@ -82,8 +97,13 @@ async def run_grc_proposal_task(ctx, proposal_id: str) -> bool:
             record.lease_until = None
             record.error_code = type(error).__name__
             await log_audit(
-                db, org_id, requester_id, "grc.proposal.job_failed", "grc_proposal",
-                proposal_id, metadata={"attempt": record.attempts, "error_code": record.error_code},
+                db,
+                org_id,
+                requester_id,
+                "grc.proposal.job_failed",
+                "grc_proposal",
+                proposal_id,
+                metadata={"attempt": record.attempts, "error_code": record.error_code},
             )
         return False
 
@@ -93,17 +113,20 @@ async def reconcile_grc_proposal_jobs_task(ctx) -> int:
     async with async_session_factory() as db:
         records = await db.execute(
             select(GrcProposal.id, GrcProposal.attempts)
-            .where(or_(
-                GrcProposal.status == "queued",
-                (GrcProposal.status == "running") & (GrcProposal.lease_until <= now),
-            ))
+            .where(
+                or_(
+                    GrcProposal.status == "queued",
+                    (GrcProposal.status == "running") & (GrcProposal.lease_until <= now),
+                )
+            )
             .order_by(GrcProposal.created_at, GrcProposal.id)
             .limit(50)
         )
         pending = list(records)
     for proposal_id, attempts in pending:
         await ctx["redis"].enqueue_job(
-            "run_grc_proposal_task", str(proposal_id),
+            "run_grc_proposal_task",
+            str(proposal_id),
             _job_id=f"grc:{proposal_id}:{attempts + 1}",
         )
     return len(pending)

@@ -14,17 +14,24 @@ V2 = FrameworkVersion("example", "2")
 
 @pytest.fixture
 def registry() -> FrameworkRegistry:
-    return FrameworkRegistry([
-        FrameworkDefinition(V1, ("access",)),
-        FrameworkDefinition(V2, ("access", "audit", "backup")),
-    ])
+    return FrameworkRegistry(
+        [
+            FrameworkDefinition(V1, ("access",)),
+            FrameworkDefinition(V2, ("access", "audit", "backup")),
+        ]
+    )
 
 
 def test_readiness_counts_missing_inventory_and_approved_exclusions(registry):
-    result = registry.readiness(V2, [
-        FrameworkAssessment(V2, ControlAssessment("access", ControlStatus.COMPLIANT, True, True)),
-        FrameworkAssessment(V2, ControlAssessment("audit", ControlStatus.NOT_APPLICABLE, True)),
-    ])
+    result = registry.readiness(
+        V2,
+        [
+            FrameworkAssessment(
+                V2, ControlAssessment("access", ControlStatus.COMPLIANT, True, True)
+            ),
+            FrameworkAssessment(V2, ControlAssessment("audit", ControlStatus.NOT_APPLICABLE, True)),
+        ],
+    )
     assert result == Readiness(2, 1, 1, 50, 50)
 
 
@@ -73,10 +80,12 @@ def test_rejects_invalid_framework_keys(framework_id, version):
 
 def test_rejects_duplicate_registry_versions():
     with pytest.raises(ValueError, match="Duplicate framework version"):
-        FrameworkRegistry([
-            FrameworkDefinition(V1, ("access",)),
-            FrameworkDefinition(V1, ("audit",)),
-        ])
+        FrameworkRegistry(
+            [
+                FrameworkDefinition(V1, ("access",)),
+                FrameworkDefinition(V1, ("audit",)),
+            ]
+        )
 
 
 def test_rejects_scalar_inventory_and_nonstring_identifier():

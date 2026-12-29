@@ -104,9 +104,7 @@ class CrawlerEngine:
             cookies.append({"name": name.strip(), "value": value.strip(), "flags": flags})
         return cookies
 
-    async def crawl(
-        self, cancel_check: Callable[[], Awaitable[bool]] | None = None
-    ) -> CrawlResult:
+    async def crawl(self, cancel_check: Callable[[], Awaitable[bool]] | None = None) -> CrawlResult:
         assert_passive_method("GET")
         result = CrawlResult()
         visited: set[str] = set()

@@ -88,13 +88,17 @@ def _redact(value: Any, depth: int, key: str | None = None) -> Any:
                 # e.g. {"cookie": {"name": ..., "value": ..., "flags": ...}}: keep the
                 # metadata that explains the finding, drop the secret value.
                 out[ks] = {
-                    str(k2): REDACTED if str(k2).lower() == "value" else _redact(v2, depth + 2, str(k2))
+                    str(k2): REDACTED
+                    if str(k2).lower() == "value"
+                    else _redact(v2, depth + 2, str(k2))
                     for k2, v2 in list(v.items())[:MAX_LIST_ITEMS]
                 }
             elif ks.lower() in SENSITIVE_HEADERS:
                 out[ks] = _redact_set_cookie(str(v)) if ks.lower() == "set-cookie" else REDACTED
-            elif ks not in _SAFE_KEYS and _SENSITIVE_KEY_RE.search(ks) and not isinstance(
-                v, (bool, int, float, type(None))
+            elif (
+                ks not in _SAFE_KEYS
+                and _SENSITIVE_KEY_RE.search(ks)
+                and not isinstance(v, (bool, int, float, type(None)))
             ):
                 out[ks] = REDACTED
             else:

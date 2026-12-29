@@ -24,8 +24,19 @@ from orchestrasecai.persistence.base import Base
 class GrcFramework(Base):
     __tablename__ = "grc_frameworks"
     __table_args__ = (
-        Index("uq_grc_framework_public_key", "key", unique=True, postgresql_where=text("org_id IS NULL")),
-        Index("uq_grc_framework_org_key", "org_id", "key", unique=True, postgresql_where=text("org_id IS NOT NULL")),
+        Index(
+            "uq_grc_framework_public_key",
+            "key",
+            unique=True,
+            postgresql_where=text("org_id IS NULL"),
+        ),
+        Index(
+            "uq_grc_framework_org_key",
+            "org_id",
+            "key",
+            unique=True,
+            postgresql_where=text("org_id IS NOT NULL"),
+        ),
         CheckConstraint("org_id IS NULL OR synthetic", name="ck_grc_org_framework_synthetic"),
         CheckConstraint(
             "key <> '' AND key !~ '^[[:space:]]|[[:space:]]$'",
@@ -125,7 +136,10 @@ class GrcEvidenceRevision(Base):
     __table_args__ = (
         UniqueConstraint("evidence_id", "revision", name="uq_grc_evidence_revision"),
         UniqueConstraint(
-            "org_id", "assessment_id", "evidence_id", "id",
+            "org_id",
+            "assessment_id",
+            "evidence_id",
+            "id",
             name="uq_grc_revision_evidence_id",
         ),
         UniqueConstraint(

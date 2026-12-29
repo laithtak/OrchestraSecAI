@@ -31,12 +31,14 @@ async def executor_node(
         results.append(result)
 
         for draft in result.findings:
-            findings_summary.append({
-                "plugin_id": draft.plugin_id,
-                "severity": draft.severity,
-                "title": draft.title,
-                "location": draft.location,
-            })
+            findings_summary.append(
+                {
+                    "plugin_id": draft.plugin_id,
+                    "severity": draft.severity,
+                    "title": draft.title,
+                    "location": draft.location,
+                }
+            )
 
         entry = {
             "seq": base_seq + i + 1,

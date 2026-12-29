@@ -23,8 +23,12 @@ def evaluate(reference_data: dict, prediction_data: dict) -> dict:
         raise ValueError("Predictions require model_id and model_version")
     references = [
         Reference(
-            case["case_id"], case["language"], frozenset(case["relevant"]),
-            frozenset(case["supporting"]), case["status"], case["abstain"],
+            case["case_id"],
+            case["language"],
+            frozenset(case["relevant"]),
+            frozenset(case["supporting"]),
+            case["status"],
+            case["abstain"],
         )
         for case in reference_data["cases"]
     ]
@@ -34,11 +38,16 @@ def evaluate(reference_data: dict, prediction_data: dict) -> dict:
         proposal = None
         if raw_proposal is not None:
             proposal = Proposal(
-                frozenset(raw_proposal["mapped"]), frozenset(raw_proposal["cited"]),
-                raw_proposal["status"], raw_proposal["abstained"], raw_proposal["valid"],
+                frozenset(raw_proposal["mapped"]),
+                frozenset(raw_proposal["cited"]),
+                raw_proposal["status"],
+                raw_proposal["abstained"],
+                raw_proposal["valid"],
                 raw_proposal.get("cost_microusd"),
             )
-        predictions.append(Prediction(case["case_id"], tuple(case["ranked"]), case["latency_ms"], proposal))
+        predictions.append(
+            Prediction(case["case_id"], tuple(case["ranked"]), case["latency_ms"], proposal)
+        )
     scores = {}
     for language in sorted({case.language for case in references}):
         language_ids = {case.case_id for case in references if case.language == language}
@@ -58,10 +67,14 @@ def evaluate(reference_data: dict, prediction_data: dict) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("predictions", type=Path, help="JSON predictions with dataset and model versions")
+    parser.add_argument(
+        "predictions", type=Path, help="JSON predictions with dataset and model versions"
+    )
     parser.add_argument("--references", type=Path, default=DATASET)
     args = parser.parse_args()
-    result = evaluate(json.loads(args.references.read_text()), json.loads(args.predictions.read_text()))
+    result = evaluate(
+        json.loads(args.references.read_text()), json.loads(args.predictions.read_text())
+    )
     print(json.dumps(result, sort_keys=True))
 
 

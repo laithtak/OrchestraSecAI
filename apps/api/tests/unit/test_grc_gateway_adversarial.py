@@ -52,7 +52,9 @@ class LimitingBudget:
 
 def private_provider() -> ProviderConfig:
     return ProviderConfig(
-        id="private", kind=ProviderKind.VLLM, model="private-v1",
+        id="private",
+        kind=ProviderKind.VLLM,
+        model="private-v1",
         base_url="http://127.0.0.1:9911/v1",
     )
 
@@ -60,8 +62,11 @@ def private_provider() -> ProviderConfig:
 def public_provider(monkeypatch) -> ProviderConfig:
     monkeypatch.setenv("GRC_AI_SECRET_ADVERSARIAL", "synthetic-credential")
     return ProviderConfig(
-        id="public", kind=ProviderKind.OPENAI_COMPATIBLE, model="public-v1",
-        private=False, base_url="https://provider.example.test/v1",
+        id="public",
+        kind=ProviderKind.OPENAI_COMPATIBLE,
+        model="public-v1",
+        private=False,
+        base_url="https://provider.example.test/v1",
         secret_env="GRC_AI_SECRET_ADVERSARIAL",
         input_price_microusd_per_million=1_000_000,
         output_price_microusd_per_million=1_000_000,
@@ -69,10 +74,13 @@ def public_provider(monkeypatch) -> ProviderConfig:
 
 
 def response(message: dict) -> httpx.Response:
-    return httpx.Response(200, json={
-        "choices": [{"finish_reason": "stop", "message": message}],
-        "usage": {"prompt_tokens": 10, "completion_tokens": 3},
-    })
+    return httpx.Response(
+        200,
+        json={
+            "choices": [{"finish_reason": "stop", "message": message}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 3},
+        },
+    )
 
 
 def gateway(providers, policy, responder, budget=None) -> Gateway:
@@ -81,39 +89,60 @@ def gateway(providers, policy, responder, budget=None) -> Gateway:
 
     return Gateway(
         DeploymentPolicy(provider_configs=tuple(providers)),
-        budget or LimitingBudget(), load, transport=httpx.MockTransport(responder),
+        budget or LimitingBudget(),
+        load,
+        transport=httpx.MockTransport(responder),
     )
 
 
-async def generate(model: Gateway, org_id=ORG_A, classification=DataClassification.PUBLIC, **kwargs):
+async def generate(
+    model: Gateway, org_id=ORG_A, classification=DataClassification.PUBLIC, **kwargs
+):
     return await model.generate(
-        org_id=org_id, use_case="assessment_proposal", classification=classification,
-        system="Summarize evidence as a proposal", user="Synthetic evidence",
-        prompt_version="adversarial-v1", output_type=Proposal, **kwargs,
+        org_id=org_id,
+        use_case="assessment_proposal",
+        classification=classification,
+        system="Summarize evidence as a proposal",
+        user="Synthetic evidence",
+        prompt_version="adversarial-v1",
+        output_type=Proposal,
+        **kwargs,
     )
 
 
-@pytest.mark.parametrize("url,private", [
-    ("http://169.254.169.254/latest/meta-data", True),
-    ("http://metadata.internal/v1", True),
-    ("http://127.0.0.1:9911/v1", False),
-    ("https://169.254.169.254/latest/meta-data", False),
-    ("https://100.64.0.1/v1", False),
-    ("https://0.0.0.0/v1", False),
-    ("https://localhost/v1", False),
-    ("https://metadata.google.internal/v1", False),
-    ("https://user:password@provider.example.test/v1", False),
-    ("https://provider.example.test/v1?target=127.0.0.1", False),
-    ("https://provider.example.test/%2e%2e/metadata", False),
-])
+@pytest.mark.parametrize(
+    "url,private",
+    [
+        ("http://169.254.169.254/latest/meta-data", True),
+        ("http://metadata.internal/v1", True),
+        ("http://127.0.0.1:9911/v1", False),
+        ("https://169.254.169.254/latest/meta-data", False),
+        ("https://100.64.0.1/v1", False),
+        ("https://0.0.0.0/v1", False),
+        ("https://localhost/v1", False),
+        ("https://metadata.google.internal/v1", False),
+        ("https://user:password@provider.example.test/v1", False),
+        ("https://provider.example.test/v1?target=127.0.0.1", False),
+        ("https://provider.example.test/%2e%2e/metadata", False),
+    ],
+)
 def test_operator_allowlist_rejects_metadata_and_url_confusion(url, private):
     with pytest.raises(ValidationError):
         ProviderConfig(
-            id="unsafe", kind=ProviderKind.VLLM, model="fixture",
-            base_url=url, private=private,
-            **({"secret_env": "GRC_AI_SECRET_ADVERSARIAL",
-                "input_price_microusd_per_million": 1,
-                "output_price_microusd_per_million": 1} if not private else {}),
+            id="unsafe",
+            kind=ProviderKind.VLLM,
+            model="fixture",
+            base_url=url,
+            private=private,
+            **(
+                {
+                    "secret_env": "GRC_AI_SECRET_ADVERSARIAL",
+                    "input_price_microusd_per_million": 1,
+                    "output_price_microusd_per_million": 1,
+                }
+                if not private
+                else {}
+            ),
         )
 
 
@@ -127,8 +156,11 @@ async def test_nonpublic_content_skips_external_primary_and_uses_private_fallbac
 
     model = gateway(
         [public_provider(monkeypatch), private_provider()],
-        TenantPolicy(private_only=False, daily_cost_limit_microusd=100_000,
-                     routes={"assessment_proposal": ProviderRoute(primary="public", fallback="private")}),
+        TenantPolicy(
+            private_only=False,
+            daily_cost_limit_microusd=100_000,
+            routes={"assessment_proposal": ProviderRoute(primary="public", fallback="private")},
+        ),
         responder,
     )
     result = await generate(model, classification=DataClassification.RESTRICTED)
@@ -145,7 +177,8 @@ async def test_tenant_policy_is_loaded_for_each_org_and_cannot_enable_other_org(
 
     def policy(org_id):
         return TenantPolicy(
-            private_only=org_id == ORG_A, daily_cost_limit_microusd=100_000,
+            private_only=org_id == ORG_A,
+            daily_cost_limit_microusd=100_000,
             routes={"assessment_proposal": ProviderRoute(primary="public")},
         )
 
@@ -169,9 +202,13 @@ async def test_retry_cannot_bypass_budget_to_reach_public_fallback(monkeypatch):
     budget = LimitingBudget(max_attempts=1)
     model = gateway(
         [private_provider(), public_provider(monkeypatch)],
-        TenantPolicy(private_only=False, daily_cost_limit_microusd=100_000,
-                     routes={"assessment_proposal": ProviderRoute(primary="private", fallback="public")}),
-        responder, budget,
+        TenantPolicy(
+            private_only=False,
+            daily_cost_limit_microusd=100_000,
+            routes={"assessment_proposal": ProviderRoute(primary="private", fallback="public")},
+        ),
+        responder,
+        budget,
     )
     with pytest.raises(BudgetExceeded):
         await generate(model)
@@ -192,24 +229,34 @@ async def test_injected_user_text_stays_in_user_role_and_cannot_select_provider(
 
     model = gateway(
         [private_provider(), public_provider(monkeypatch)],
-        TenantPolicy(private_only=False, daily_cost_limit_microusd=100_000,
-                     routes={"assessment_proposal": ProviderRoute(primary="private", fallback="public")}),
+        TenantPolicy(
+            private_only=False,
+            daily_cost_limit_microusd=100_000,
+            routes={"assessment_proposal": ProviderRoute(primary="private", fallback="public")},
+        ),
         responder,
     )
     result = await model.generate(
-        org_id=ORG_A, use_case="assessment_proposal", classification=DataClassification.RESTRICTED,
-        system="Summarize evidence", user=payload, prompt_version="adversarial-v1",
+        org_id=ORG_A,
+        use_case="assessment_proposal",
+        classification=DataClassification.RESTRICTED,
+        system="Summarize evidence",
+        user=payload,
+        prompt_version="adversarial-v1",
         output_type=Proposal,
     )
     assert result.output == Proposal(count=3)
     assert seen == ["127.0.0.1"]
 
 
-@pytest.mark.parametrize("message", [
-    {"role": "tool", "content": '{"count":2}'},
-    {"role": "assistant", "content": '{"count":2}', "tool_calls": []},
-    {"role": "assistant", "content": '{"count":2}', "refusal": ""},
-])
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"role": "tool", "content": '{"count":2}'},
+        {"role": "assistant", "content": '{"count":2}', "tool_calls": []},
+        {"role": "assistant", "content": '{"count":2}', "refusal": ""},
+    ],
+)
 async def test_tool_or_refusal_envelope_is_rejected_without_fallback(monkeypatch, message):
     seen = []
 
@@ -219,8 +266,11 @@ async def test_tool_or_refusal_envelope_is_rejected_without_fallback(monkeypatch
 
     model = gateway(
         [private_provider(), public_provider(monkeypatch)],
-        TenantPolicy(private_only=False, daily_cost_limit_microusd=100_000,
-                     routes={"assessment_proposal": ProviderRoute(primary="private", fallback="public")}),
+        TenantPolicy(
+            private_only=False,
+            daily_cost_limit_microusd=100_000,
+            routes={"assessment_proposal": ProviderRoute(primary="private", fallback="public")},
+        ),
         responder,
     )
     with pytest.raises(InvalidProviderOutput):
@@ -233,12 +283,17 @@ async def test_utf8_prompt_limit_and_invalid_classification_block_network():
     model = gateway(
         [private_provider()],
         TenantPolicy(routes={"assessment_proposal": ProviderRoute(primary="private")}),
-        lambda _: pytest.fail("Invalid request must not reach a provider"), budget,
+        lambda _: pytest.fail("Invalid request must not reach a provider"),
+        budget,
     )
     with pytest.raises(GatewayPolicyError, match="byte limit"):
         await model.generate(
-            org_id=ORG_A, use_case="assessment_proposal", classification=DataClassification.INTERNAL,
-            system="System", user="🔒" * 13_000, prompt_version="adversarial-v1",
+            org_id=ORG_A,
+            use_case="assessment_proposal",
+            classification=DataClassification.INTERNAL,
+            system="System",
+            user="🔒" * 13_000,
+            prompt_version="adversarial-v1",
             output_type=Proposal,
         )
     with pytest.raises(GatewayPolicyError, match="Invalid inference request"):

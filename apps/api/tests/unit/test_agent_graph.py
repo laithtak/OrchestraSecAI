@@ -56,9 +56,7 @@ async def test_graph_respects_max_iterations(_eb, _ex, _cr):
             calls=[ToolCall(tool="passive_crawl", params={})],
         )
     )
-    llm.critique = AsyncMock(
-        return_value=CritiqueResult(reasoning="need more", status="continue")
-    )
+    llm.critique = AsyncMock(return_value=CritiqueResult(reasoning="need more", status="continue"))
 
     tool_layer = MagicMock()
     tool_layer.execute = AsyncMock(

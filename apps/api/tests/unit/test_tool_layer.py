@@ -65,10 +65,13 @@ async def test_tool_layer_writes_audit_on_run_check():
 
     layer = ScanToolLayer(db, scan, target, policy, set())
 
-    with patch(
-        "orchestrasecai.scanner.tools.layer.write_audit_log",
-        new_callable=AsyncMock,
-    ) as audit_mock, patch.object(layer, "_get_page_context", new_callable=AsyncMock) as page_mock:
+    with (
+        patch(
+            "orchestrasecai.scanner.tools.layer.write_audit_log",
+            new_callable=AsyncMock,
+        ) as audit_mock,
+        patch.object(layer, "_get_page_context", new_callable=AsyncMock) as page_mock,
+    ):
         from orchestrasecai.checks.base import PageContext
 
         page_mock.return_value = PageContext(

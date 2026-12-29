@@ -36,7 +36,9 @@ def init_tracing(service_name: str) -> None:
         try:
             from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 
-            exporter = OTLPSpanExporter(endpoint=settings.otel_exporter_otlp_endpoint, insecure=True)
+            exporter = OTLPSpanExporter(
+                endpoint=settings.otel_exporter_otlp_endpoint, insecure=True
+            )
             provider.add_span_processor(BatchSpanProcessor(exporter))
         except ImportError:
             provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))

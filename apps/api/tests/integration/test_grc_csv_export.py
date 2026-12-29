@@ -60,11 +60,13 @@ async def test_export_escapes_spreadsheet_formula(api, catalog, tenant_a):
     response = await client.post(
         "/api/v1/grc/assessments",
         headers=tenant_a.headers(),
-        json={"version_id": version_id, "title": "=HYPERLINK(\"https://example.test\")"},
+        json={"version_id": version_id, "title": '=HYPERLINK("https://example.test")'},
     )
     assert response.status_code == 201, response.text
-    exported = rows(await client.get(
-        f"/api/v1/grc/assessments/{response.json()['id']}/export.csv",
-        headers=tenant_a.headers(),
-    ))
+    exported = rows(
+        await client.get(
+            f"/api/v1/grc/assessments/{response.json()['id']}/export.csv",
+            headers=tenant_a.headers(),
+        )
+    )
     assert exported[0]["assessment_title"].startswith("'=HYPERLINK")

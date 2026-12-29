@@ -55,9 +55,9 @@ ROLE_PERMISSIONS: dict[UserRole, set[str]] = {
 
 
 def has_permission(role: UserRole, permission: str) -> bool:
-    return permission in ROLE_PERMISSIONS.get(role, set()) or permission in GRC_ROLE_PERMISSIONS.get(
-        role, frozenset()
-    )
+    return permission in ROLE_PERMISSIONS.get(
+        role, set()
+    ) or permission in GRC_ROLE_PERMISSIONS.get(role, frozenset())
 
 
 def require_permission(role: UserRole, permission: str) -> None:

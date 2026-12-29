@@ -57,10 +57,12 @@ async def publish_snapshot(
         return False
 
     # The upsert serializes refreshes for this source. All shards are published together.
-    shards = insert(AdvisorySnapshotShard).values([
-        {"source": source.value, "shard": shard, "entries": entries}
-        for shard, entries in feed.shards.items()
-    ])
+    shards = insert(AdvisorySnapshotShard).values(
+        [
+            {"source": source.value, "shard": shard, "entries": entries}
+            for shard, entries in feed.shards.items()
+        ]
+    )
     await db.execute(
         shards.on_conflict_do_update(
             index_elements=[AdvisorySnapshotShard.source, AdvisorySnapshotShard.shard],
@@ -81,7 +83,9 @@ async def read_advisories(
 ) -> dict[AdvisorySource, AdvisoryMatches]:
     if not cves:
         snapshots = await db.scalars(select(AdvisorySnapshot))
-        return {AdvisorySource(snapshot.source): AdvisoryMatches(snapshot) for snapshot in snapshots}
+        return {
+            AdvisorySource(snapshot.source): AdvisoryMatches(snapshot) for snapshot in snapshots
+        }
 
     # Query the requested JSON values without transferring complete shards.
     wanted = values(

@@ -56,8 +56,13 @@ async def get(db_factory, scan_id) -> Scan:
 async def claim(db_factory, scan_id, job, now=NOW, max_attempts=2):
     async with db_factory() as db:
         ok = await claim_for_execution(
-            db, scan_id, job_id=job, now=now, lease_seconds=60,
-            max_attempts=max_attempts, timeout_seconds=600,
+            db,
+            scan_id,
+            job_id=job,
+            now=now,
+            lease_seconds=60,
+            max_attempts=max_attempts,
+            timeout_seconds=600,
         )
         await db.commit()
         return ok
@@ -96,7 +101,11 @@ async def test_terminal_states_are_final_and_races_resolve_once(db_factory, tena
         assert await transition(db, scan.id, ScanStatus.cancelled)
         # The worker finishing afterwards must not overwrite the cancellation.
         assert not await transition(
-            db, scan.id, ScanStatus.completed, from_states=[ScanStatus.running], worker_job_id="job-1"
+            db,
+            scan.id,
+            ScanStatus.completed,
+            from_states=[ScanStatus.running],
+            worker_job_id="job-1",
         )
         assert not await transition(db, scan.id, ScanStatus.failed)
         assert not await heartbeat(db, scan.id, job_id="job-1", now=NOW, lease_seconds=60)
@@ -125,17 +134,44 @@ async def test_reaper_recovers_stale_scans(db_factory, tenant_a):
     past = NOW - timedelta(seconds=1)
     async with db_factory() as db:
         for scan_id, values in [
-            (timed_out.id, {"status": ScanStatus.running, "attempts": 1, "deadline_at": past,
-                            "lease_expires_at": NOW + timedelta(minutes=1)}),
-            (lost.id, {"status": ScanStatus.running, "attempts": 2, "lease_expires_at": past,
-                       "deadline_at": NOW + timedelta(minutes=10)}),
-            (retry.id, {"status": ScanStatus.running, "attempts": 1, "lease_expires_at": past,
-                        "deadline_at": NOW + timedelta(minutes=10)}),
+            (
+                timed_out.id,
+                {
+                    "status": ScanStatus.running,
+                    "attempts": 1,
+                    "deadline_at": past,
+                    "lease_expires_at": NOW + timedelta(minutes=1),
+                },
+            ),
+            (
+                lost.id,
+                {
+                    "status": ScanStatus.running,
+                    "attempts": 2,
+                    "lease_expires_at": past,
+                    "deadline_at": NOW + timedelta(minutes=10),
+                },
+            ),
+            (
+                retry.id,
+                {
+                    "status": ScanStatus.running,
+                    "attempts": 1,
+                    "lease_expires_at": past,
+                    "deadline_at": NOW + timedelta(minutes=10),
+                },
+            ),
             (stale_queue.id, {"created_at": NOW - timedelta(minutes=5)}),
             (ancient_queue.id, {"created_at": NOW - timedelta(hours=2)}),
-            (healthy.id, {"status": ScanStatus.running, "attempts": 1,
-                          "lease_expires_at": NOW + timedelta(minutes=1),
-                          "deadline_at": NOW + timedelta(minutes=10)}),
+            (
+                healthy.id,
+                {
+                    "status": ScanStatus.running,
+                    "attempts": 1,
+                    "lease_expires_at": NOW + timedelta(minutes=1),
+                    "deadline_at": NOW + timedelta(minutes=10),
+                },
+            ),
         ]:
             await db.execute(update(Scan).where(Scan.id == scan_id).values(**values))
         await db.commit()
@@ -192,10 +228,16 @@ async def test_findings_are_deduplicated_and_redacted(db_factory, tenant_a):
         f = rows[0]
         assert f.check_id == "header" and "Content-Security-Policy" in f.remediation
         payload = (
-            await db.execute(select(FindingEvidence.payload).where(FindingEvidence.finding_id == f.id))
+            await db.execute(
+                select(FindingEvidence.payload).where(FindingEvidence.finding_id == f.id)
+            )
         ).scalar_one()
         assert payload["headers"]["Set-Cookie"].startswith("sid=[REDACTED]")
         assert payload["headers"]["Authorization"] == "[REDACTED]"
         assert payload["headers"]["Server"] == "nginx"
-        n = await db.scalar(select(func.count()).select_from(FindingEvidence).where(FindingEvidence.finding_id == f.id))
+        n = await db.scalar(
+            select(func.count())
+            .select_from(FindingEvidence)
+            .where(FindingEvidence.finding_id == f.id)
+        )
         assert n == 1

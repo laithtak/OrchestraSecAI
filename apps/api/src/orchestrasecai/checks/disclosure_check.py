@@ -26,9 +26,9 @@ class DisclosureCheck(SecurityCheck):
                 None,
             )
             if val and header.lower() in ("x-debug", "x-debug-token", "server"):
-                fp = hashlib.sha256(f"disclosure.debug_header:{ctx.page.url}:{header}".encode()).hexdigest()[
-                    :32
-                ]
+                fp = hashlib.sha256(
+                    f"disclosure.debug_header:{ctx.page.url}:{header}".encode()
+                ).hexdigest()[:32]
                 findings.append(
                     FindingDraft(
                         plugin_id="disclosure.debug_header",
@@ -43,7 +43,9 @@ class DisclosureCheck(SecurityCheck):
 
         emails = EMAIL_PATTERN.findall(body)[:3]
         for email in emails:
-            fp = hashlib.sha256(f"disclosure.email:{ctx.page.url}:{email}".encode()).hexdigest()[:32]
+            fp = hashlib.sha256(f"disclosure.email:{ctx.page.url}:{email}".encode()).hexdigest()[
+                :32
+            ]
             findings.append(
                 FindingDraft(
                     plugin_id="disclosure.email_in_body",
@@ -52,12 +54,16 @@ class DisclosureCheck(SecurityCheck):
                     description=f"Possible email disclosure: {email}",
                     fingerprint=fp,
                     location={"url": ctx.page.url},
-                    evidence=[{"evidence_type": "http_response", "payload": {"snippet": body[:200]}}],
+                    evidence=[
+                        {"evidence_type": "http_response", "payload": {"snippet": body[:200]}}
+                    ],
                 )
             )
 
         if API_KEY_PATTERN.search(body):
-            fp = hashlib.sha256(f"disclosure.api_key_pattern:{ctx.page.url}".encode()).hexdigest()[:32]
+            fp = hashlib.sha256(f"disclosure.api_key_pattern:{ctx.page.url}".encode()).hexdigest()[
+                :32
+            ]
             findings.append(
                 FindingDraft(
                     plugin_id="disclosure.possible_api_key",
@@ -66,7 +72,9 @@ class DisclosureCheck(SecurityCheck):
                     description="Response body matches common API key/secret patterns.",
                     fingerprint=fp,
                     location={"url": ctx.page.url},
-                    evidence=[{"evidence_type": "http_response", "payload": {"snippet": body[:200]}}],
+                    evidence=[
+                        {"evidence_type": "http_response", "payload": {"snippet": body[:200]}}
+                    ],
                 )
             )
         return findings

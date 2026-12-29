@@ -143,7 +143,12 @@ async def reconcile_grc_upload_intent_task(_ctx) -> bool:
         if claimed is None:
             return False
         await log_audit(
-            db, claimed.org_id, None, "grc.artifact.orphan_reconciled", "grc_artifact", str(claimed.id)
+            db,
+            claimed.org_id,
+            None,
+            "grc.artifact.orphan_reconciled",
+            "grc_artifact",
+            str(claimed.id),
         )
         await db.delete(claimed)
     return True
@@ -190,17 +195,24 @@ async def purge_grc_artifact_task(_ctx) -> bool:
         )
         if claimed is None:
             return False
-        await db.execute(delete(GrcArtifactChunk).where(
-            GrcArtifactChunk.org_id == claimed.org_id,
-            GrcArtifactChunk.assessment_id == claimed.assessment_id,
-            GrcArtifactChunk.artifact_id == claimed.id,
-        ))
+        await db.execute(
+            delete(GrcArtifactChunk).where(
+                GrcArtifactChunk.org_id == claimed.org_id,
+                GrcArtifactChunk.assessment_id == claimed.assessment_id,
+                GrcArtifactChunk.artifact_id == claimed.id,
+            )
+        )
         claimed.status = "purged"
         claimed.purged_at = datetime.now(UTC)
         claimed.purge_lease_token = None
         claimed.purge_lease_until = None
         await log_audit(
-            db, claimed.org_id, None, "grc.artifact.retention_purge", "grc_artifact", str(claimed.id)
+            db,
+            claimed.org_id,
+            None,
+            "grc.artifact.retention_purge",
+            "grc_artifact",
+            str(claimed.id),
         )
     return True
 
@@ -268,14 +280,19 @@ async def embed_grc_artifact_task(ctx, artifact_id: str) -> bool:
     redis = Redis.from_url(get_settings().redis_url)
     try:
         model_id, vector = await embed_private_text(
-            org_id=artifact.org_id, text=content, deployment=deployment,
-            tenant=tenant, budget=RedisBudget(redis),
+            org_id=artifact.org_id,
+            text=content,
+            deployment=deployment,
+            tenant=tenant,
+            budget=RedisBudget(redis),
         )
         async with async_session_factory.begin() as db:
             assessment = await db.get(GrcAssessment, artifact.assessment_id)
             if assessment is None:
                 return False
-            await persist_chunk_embeddings(db, assessment, artifact_uuid, model_id, [(ordinal, vector)])
+            await persist_chunk_embeddings(
+                db, assessment, artifact_uuid, model_id, [(ordinal, vector)]
+            )
         if ctx.get("redis") is not None:
             await ctx["redis"].enqueue_job("embed_grc_artifact_task", artifact_id)
         return True

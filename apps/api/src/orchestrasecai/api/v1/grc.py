@@ -150,8 +150,10 @@ async def frameworks(db: DB, user: FrameworkReader, page: Paging) -> Page[Framew
         .exists()
     )
     rows, total = await page.query(
-        db, select(GrcFramework).where(published, visible_framework(user.org_id))
-        .order_by(GrcFramework.key, GrcFramework.id)
+        db,
+        select(GrcFramework)
+        .where(published, visible_framework(user.org_id))
+        .order_by(GrcFramework.key, GrcFramework.id),
     )
     return page.out([FrameworkOut.model_validate(record) for record in rows.scalars()], total)
 
@@ -233,23 +235,53 @@ async def export_assessment_csv(assessment_id: UUID, db: DB, user: AssessmentRea
     generated_at = await database_now(db)
     output = StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow((
-        "assessment_id", "assessment_title", "framework", "framework_version", "synthetic",
-        "generated_at", "readiness_percent", "coverage_percent", "control_code",
-        "control_title", "effective_status", "conclusion_id", "conclusion_status",
-        "evidence_revision_ids", "review_decision",
-    ))
+    writer.writerow(
+        (
+            "assessment_id",
+            "assessment_title",
+            "framework",
+            "framework_version",
+            "synthetic",
+            "generated_at",
+            "readiness_percent",
+            "coverage_percent",
+            "control_code",
+            "control_title",
+            "effective_status",
+            "conclusion_id",
+            "conclusion_status",
+            "evidence_revision_ids",
+            "review_decision",
+        )
+    )
     for control in snapshot.controls:
         conclusion = control.conclusion
-        writer.writerow(tuple(map(csv_cell, (
-            context.assessment.id, context.assessment.title, context.framework.name,
-            context.version.version, context.framework.synthetic, generated_at.isoformat(),
-            snapshot.readiness.readiness_percent, snapshot.readiness.coverage_percent,
-            control.code, control.title, control.effective_status.value,
-            conclusion.id if conclusion else None, conclusion.status if conclusion else None,
-            " ".join(str(item) for item in conclusion.evidence_revision_ids) if conclusion else None,
-            conclusion.review.decision if conclusion and conclusion.review else None,
-        ))))
+        writer.writerow(
+            tuple(
+                map(
+                    csv_cell,
+                    (
+                        context.assessment.id,
+                        context.assessment.title,
+                        context.framework.name,
+                        context.version.version,
+                        context.framework.synthetic,
+                        generated_at.isoformat(),
+                        snapshot.readiness.readiness_percent,
+                        snapshot.readiness.coverage_percent,
+                        control.code,
+                        control.title,
+                        control.effective_status.value,
+                        conclusion.id if conclusion else None,
+                        conclusion.status if conclusion else None,
+                        " ".join(str(item) for item in conclusion.evidence_revision_ids)
+                        if conclusion
+                        else None,
+                        conclusion.review.decision if conclusion and conclusion.review else None,
+                    ),
+                )
+            )
+        )
     return Response(
         content=output.getvalue(),
         media_type="text/csv; charset=utf-8",

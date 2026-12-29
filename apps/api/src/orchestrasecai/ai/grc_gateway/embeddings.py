@@ -40,9 +40,7 @@ async def embed_private_text(
         not provider.private
         or provider.input_price_microusd_per_million
         or provider.output_price_microusd_per_million
-        or provider.kind not in {
-            ProviderKind.OPENAI_COMPATIBLE, ProviderKind.VLLM
-        }
+        or provider.kind not in {ProviderKind.OPENAI_COMPATIBLE, ProviderKind.VLLM}
     ):
         raise GatewayPolicyError("Artifact embeddings require a private compatible provider")
     encoded = text.encode("utf-8")
@@ -53,7 +51,9 @@ async def embed_private_text(
         raise GatewayPolicyError("Embedding model identity exceeds the storage bound")
     usage = TokenUsage(len(encoded) + 512, 0)
     reservation = await budget.reserve(
-        org_id, tokens=usage.total, cost_microusd=0,
+        org_id,
+        tokens=usage.total,
+        cost_microusd=0,
         token_limit=tenant.daily_token_limit,
         cost_limit_microusd=tenant.daily_cost_limit_microusd,
     )
@@ -63,7 +63,8 @@ async def embed_private_text(
             asyncio.timeout(12),
             adapter._client(12) as client,
             client.stream(
-                "POST", adapter._endpoint(provider, "embeddings"),
+                "POST",
+                adapter._endpoint(provider, "embeddings"),
                 json={"model": provider.model, "input": text},
                 headers=adapter._headers(provider),
             ) as response,

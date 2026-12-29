@@ -8,13 +8,47 @@ as a compliance conclusion.
 import re
 import unicodedata
 
-ENGLISH_MARKERS = frozenset({
-    "a", "and", "are", "as", "by", "for", "from", "in", "is", "of", "on", "or",
-    "that", "the", "this", "to", "was", "were", "with",
-})
-ARABIC_MARKERS = frozenset({
-    "إلى", "أن", "أو", "التي", "الذي", "على", "عن", "في", "من", "هذا", "هذه", "هو", "هي", "و",
-})
+ENGLISH_MARKERS = frozenset(
+    {
+        "a",
+        "and",
+        "are",
+        "as",
+        "by",
+        "for",
+        "from",
+        "in",
+        "is",
+        "of",
+        "on",
+        "or",
+        "that",
+        "the",
+        "this",
+        "to",
+        "was",
+        "were",
+        "with",
+    }
+)
+ARABIC_MARKERS = frozenset(
+    {
+        "إلى",
+        "أن",
+        "أو",
+        "التي",
+        "الذي",
+        "على",
+        "عن",
+        "في",
+        "من",
+        "هذا",
+        "هذه",
+        "هو",
+        "هي",
+        "و",
+    }
+)
 WORDS = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 

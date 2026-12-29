@@ -3,7 +3,9 @@
 from orchestrasecai.domain.evidence.language import language_hint
 from orchestrasecai.domain.evidence.parser import extract
 
-ENGLISH = "The access review is completed by the security team and documented in the control register."
+ENGLISH = (
+    "The access review is completed by the security team and documented in the control register."
+)
 ARABIC = "يتم مراجعة صلاحيات الوصول في النظام من قبل فريق الأمن وعلى أساس دوري. هذا الإجراء موثق في السجل."
 FRENCH = "La politique de sécurité est approuvée par la direction et publiée dans le registre."
 

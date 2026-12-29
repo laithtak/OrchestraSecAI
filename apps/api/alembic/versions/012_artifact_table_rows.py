@@ -20,7 +20,8 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column("grc_artifact_chunks", sa.Column("table_cells", JSONB, nullable=True))
     op.create_check_constraint(
-        "ck_grc_artifact_chunk_table_cells", "grc_artifact_chunks",
+        "ck_grc_artifact_chunk_table_cells",
+        "grc_artifact_chunks",
         "table_cells IS NULL OR (jsonb_typeof(table_cells) = 'array' "
         "AND jsonb_array_length(table_cells) BETWEEN 1 AND 200)",
     )

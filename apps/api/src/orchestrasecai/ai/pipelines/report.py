@@ -145,9 +145,7 @@ async def run_full_ai_pipeline(scan_id: str, *, session_factory=None, llm=None) 
                     },
                 )
             await db.commit()
-        await publish_event(
-            scan_id, "ai.analysis_completed", {"analyses": sorted(analyses.keys())}
-        )
+        await publish_event(scan_id, "ai.analysis_completed", {"analyses": sorted(analyses.keys())})
         return "enriched" if analyses else "ai_unavailable"
     finally:
         if engine is not None:

@@ -57,5 +57,4 @@ class SecurityCheck(ABC):
     aliases: tuple[str, ...] = ()
 
     @abstractmethod
-    async def run(self, ctx: CheckContext) -> list[FindingDraft]:
-        ...
+    async def run(self, ctx: CheckContext) -> list[FindingDraft]: ...

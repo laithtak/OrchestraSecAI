@@ -88,8 +88,10 @@ async def test_queue_failure_marks_scan_failed(api, tenant_a, fake_dns, db_facto
     assert r.status_code == 503
     async with db_factory() as db:
         scans = (
-            await db.execute(select(Scan).where(Scan.scan_target_id == UUID(target["id"])))
-        ).scalars().all()
+            (await db.execute(select(Scan).where(Scan.scan_target_id == UUID(target["id"]))))
+            .scalars()
+            .all()
+        )
     assert [(s.status, s.error_code) for s in scans] == [(ScanStatus.failed, "queue_unavailable")]
 
 
@@ -194,5 +196,7 @@ async def test_invalid_filters_are_rejected(api, tenant_a, fake_dns):
         f"/api/v1/scans/{scan['id']}/findings?severity=critical", headers=tenant_a.headers()
     )
     assert r.status_code == 400
-    r = await client.get(f"/api/v1/scans/{scan['id']}/report?format=pdf", headers=tenant_a.headers())
+    r = await client.get(
+        f"/api/v1/scans/{scan['id']}/report?format=pdf", headers=tenant_a.headers()
+    )
     assert r.status_code == 400
