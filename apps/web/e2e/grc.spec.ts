@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page, type Response } from "@playwright/test";
 
@@ -91,6 +92,16 @@ test("records a conclusion, approves it with a different user, and invalidates i
     await expect(metric(reviewer, "Readiness")).toContainText("Applicable · 3");
     await expect(metric(reviewer, "Readiness").locator("dd").first()).toHaveText("33.3%");
     await expect(metric(reviewer, "Evidence coverage").locator("dd").first()).toHaveText("33.3%");
+
+    const download = reviewer.waitForEvent("download");
+    await reviewer.getByRole("button", { name: "Export assessment CSV" }).click();
+    const report = await download;
+    expect(report.suggestedFilename()).toBe(`assessment-${assessmentId}.csv`);
+    const csv = await readFile(await report.path(), "utf8");
+    expect(csv).toContain("evidence_revision_ids");
+    expect(csv).toContain(conclusionId);
+    expect(csv).toContain("DEMO-01");
+    expect(csv).toContain("DEMO-03");
 
     const revisionSummary = author.locator("summary").filter({ hasText: /^Register new revision$/ });
     await revisionSummary.click();
