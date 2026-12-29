@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AiSettings } from "@/components/grc/ai-settings";
+import { RiskRegister } from "@/components/grc/risk-register";
 import { AssessmentList } from "@/components/grc/assessment-list";
 import { AssessmentWorkspace } from "@/components/grc/assessment-workspace";
 import { FrameworkLibrary } from "@/components/grc/framework-library";
@@ -73,6 +74,10 @@ export default function GrcPage() {
         {((!user && !sessionError) || query.loading) && <Notice>{text.loading}</Notice>}
         {query.data && !canReadFrameworks && !canReadAssessments && <Notice>{text.accessDenied}</Notice>}
         {user?.role === "owner" && <AiSettings locale={locale} text={text} />}
+        {user && permissions.has("grc:risks:read") && (
+          <RiskRegister userId={user.id} canWrite={permissions.has("grc:risks:write")}
+            locale={locale} text={text} />
+        )}
         {user && (canReadFrameworks || canReadAssessments) && (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,2fr)]">
             <aside className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">

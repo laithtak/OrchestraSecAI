@@ -2,6 +2,8 @@ import { api, ApiError } from "@/lib/api";
 import type { GrcMessages } from "@/lib/grc-messages";
 
 export type Permission =
+  | "grc:risks:read"
+  | "grc:risks:write"
   | "grc:frameworks:read"
   | "grc:assessments:read"
   | "grc:assessments:create"
