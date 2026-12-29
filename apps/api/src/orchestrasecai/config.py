@@ -1,6 +1,7 @@
 from enum import Enum
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -36,7 +37,9 @@ class Settings(BaseSettings):
 
     app_env: AppEnvironment = AppEnvironment.development
 
-    database_url: str = "postgresql+asyncpg://orchestrasec:orchestrasec@localhost:5432/orchestrasecai"
+    database_url: str = (
+        "postgresql+asyncpg://orchestrasec:orchestrasec@localhost:5432/orchestrasecai"
+    )
     database_url_sync: str = "postgresql://orchestrasec:orchestrasec@localhost:5432/orchestrasecai"
     redis_url: str = "redis://localhost:6379/0"
 
@@ -119,9 +122,7 @@ class Settings(BaseSettings):
 
     @property
     def domain_verification_nameserver_list(self) -> list[str]:
-        return [
-            ns.strip() for ns in self.domain_verification_nameservers.split(",") if ns.strip()
-        ]
+        return [ns.strip() for ns in self.domain_verification_nameservers.split(",") if ns.strip()]
 
 
 def _uses_development_database_credentials(value: str) -> bool:
@@ -135,14 +136,29 @@ def _uses_development_database_credentials(value: str) -> bool:
     )
 
 
+def _valid_origin(origin: str) -> bool:
+    if any(c.isspace() or ord(c) < 32 or c in "*@/?#\\" for c in origin.removeprefix("https://")):
+        return False
+    try:
+        parsed = urlsplit(origin)
+        return (
+            origin.startswith("https://")
+            and bool(parsed.hostname)
+            and not parsed.netloc.endswith(":")
+            and parsed.port != 0
+        )
+    except ValueError:
+        return False
+
+
 def validate_production_safety(settings: Settings) -> None:
     """Validate deterministic security invariants for a production process."""
     if settings.app_env is not AppEnvironment.production:
         return
 
     violations: list[str] = []
-    jwt_secret_bytes = len(settings.jwt_secret.encode("utf-8"))
-    if settings.jwt_secret in _DEVELOPMENT_JWT_SECRETS or jwt_secret_bytes < 32:
+    jwt_secret_bytes = len(settings.jwt_secret.strip().encode("utf-8"))
+    if settings.jwt_secret.strip() in _DEVELOPMENT_JWT_SECRETS or jwt_secret_bytes < 32:
         violations.append(
             "JWT_SECRET must be a non-placeholder secret of at least 32 bytes in production."
         )
@@ -160,8 +176,27 @@ def validate_production_safety(settings: Settings) -> None:
         violations.append("SEED_ENABLED must be false in production.")
     if settings.mock_ai:
         violations.append("MOCK_AI must be false in production.")
-    if "*" in settings.cors_origin_list:
-        violations.append("CORS_ORIGINS must not contain '*' in production.")
+    if any(not _valid_origin(origin) for origin in settings.cors_origin_list):
+        violations.append("CORS_ORIGINS must contain only explicit HTTPS origins in production.")
+    if settings.active_probes_allowed:
+        violations.append("ACTIVE_PROBES_ALLOWED must be false in production.")
+    for name in (
+        "jwt_access_expire_minutes",
+        "jwt_refresh_expire_days",
+        "worker_concurrency",
+        "rate_limit_requests_per_minute",
+        "rate_limit_scans_per_day",
+        "scan_heartbeat_seconds",
+        "scan_global_timeout_seconds",
+        "scan_max_requests",
+        "scan_max_response_bytes",
+        "agent_max_iterations",
+        "agent_max_tools_per_plan",
+    ):
+        if getattr(settings, name) <= 0:
+            violations.append(f"{name.upper()} must be positive in production.")
+    if settings.trusted_proxy_depth < 0:
+        violations.append("TRUSTED_PROXY_DEPTH must be non-negative in production.")
     if settings.rate_limit_fail_open:
         violations.append("RATE_LIMIT_FAIL_OPEN must be false in production.")
     if settings.scan_max_attempts < 1 or settings.scan_max_attempts > 5:
