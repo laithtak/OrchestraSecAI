@@ -61,10 +61,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(RequestIdMiddleware)
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(AuditMiddleware)
 app.add_middleware(AccessLogMiddleware)
+app.add_middleware(RequestIdMiddleware)
 app.include_router(api_router)
 
 
