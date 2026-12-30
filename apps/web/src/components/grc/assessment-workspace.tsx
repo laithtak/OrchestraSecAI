@@ -1,5 +1,6 @@
 "use client";
 
+import { downloadFile } from "@/lib/api";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,6 +22,8 @@ export function AssessmentWorkspace({
   locale: GrcLocale;
   text: GrcMessages;
 }) {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
   const [controlId, setControlId] = useState("");
@@ -32,6 +35,18 @@ export function AssessmentWorkspace({
   );
   const controls = query.data?.items ?? [];
   const selected = controls.find((control) => control.id === controlId);
+
+  async function exportAssessment() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      await downloadFile(`/grc${path}/export.csv`, `assessment-${assessmentId}.csv`);
+    } catch (error) {
+      setExportError(error);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function refresh(nextMessage = "") {
     setMessage(nextMessage);
@@ -51,9 +66,15 @@ export function AssessmentWorkspace({
               {assessment.data.framework_name} · <bdi>{assessment.data.framework_version}</bdi>
             </p>
           </div>
-          <Button type="button" variant="outline" onClick={() => refresh()}>{text.refresh}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => refresh()}>{text.refresh}</Button>
+            <Button type="button" onClick={exportAssessment} disabled={exporting}>
+              {locale === "ar" ? "تصدير التقييم بصيغة CSV" : "Export assessment CSV"}
+            </Button>
+          </div>
         </div>
         {assessment.data.synthetic && <Notice>{text.syntheticNotice}</Notice>}
+        {exportError ? <Notice error>{grcError(exportError, text)}</Notice> : null}
         {message && <Notice>{message}</Notice>}
       </Card>
       <AssessmentResults path={path} revision={revision} text={text} locale={locale} />
